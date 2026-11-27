@@ -67,7 +67,7 @@ function init(){
 }
 function resize(){
   const r=cv.getBoundingClientRect();DPR=Math.min(devicePixelRatio||1,2);
-  cv.width=Math.round(r.width*DPR);cv.height=Math.round(r.height*DPR);S=r.width/W;
+  cv.width=Math.round(r.width*DPR);cv.height=Math.round(r.height*DPR);S=r.width/W;buildSrc();
 }
 function pos(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/S,(e.clientY-r.top)/S]}
 cv.addEventListener('pointerdown',e=>{const[x,y]=pos(e);P.x=P.px=x;P.y=P.py=y;P.in=true});
@@ -133,41 +133,26 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 
-function tri(a,b,c,sc){
-  const s0x=ox[a],s0y=oy[a],u1x=ox[b]-s0x,u1y=oy[b]-s0y,u2x=ox[c]-s0x,u2y=oy[c]-s0y;
-  const d0x=X[a],d0y=Y[a],w1x=X[b]-d0x,w1y=Y[b]-d0y,w2x=X[c]-d0x,w2y=Y[c]-d0y;
-  const det=u1x*u2y-u1y*u2x;if(!det)return;
-  const A=(w1x*u2y-w2x*u1y)/det,C=(w2x*u1x-w1x*u2x)/det,E=d0x-A*s0x-C*s0y;
-  const B=(w1y*u2y-w2y*u1y)/det,D=(w2y*u1x-w1y*u2x)/det,F=d0y-B*s0x-D*s0y;
-  const gx=(X[a]+X[b]+X[c])/3,gy=(Y[a]+Y[b]+Y[c])/3,g=1.05;
-  ctx.save();
-  ctx.setTransform(sc,0,0,sc,0,0);
-  ctx.beginPath();
-  ctx.moveTo(gx+(X[a]-gx)*g,gy+(Y[a]-gy)*g);
-  ctx.lineTo(gx+(X[b]-gx)*g,gy+(Y[b]-gy)*g);
-  ctx.lineTo(gx+(X[c]-gx)*g,gy+(Y[c]-gy)*g);
-  ctx.closePath();ctx.clip();
-  ctx.setTransform(A*sc,B*sc,C*sc,D*sc,E*sc,F*sc);
-  const bx=Math.max(0,Math.min(s0x,ox[b],ox[c])-3),by=Math.max(0,Math.min(s0y,oy[b],oy[c])-3);
-  const bx2=Math.min(W,Math.max(s0x,ox[b],ox[c])+3),by2=Math.min(H,Math.max(s0y,oy[b],oy[c])+3);
-  ctx.drawImage(img,bx,by,bx2-bx,by2-by,bx,by,bx2-bx,by2-by);
-  ctx.restore();
-}
+const srcC=document.createElement('canvas');
+function buildSrc(){srcC.width=cv.width;srcC.height=cv.height;srcC.getContext('2d').drawImage(img,0,0,cv.width,cv.height)}
 
 function draw(time,speed){
-  const sc=DPR*S;
-  ctx.setTransform(sc,0,0,sc,0,0);ctx.drawImage(img,0,0);
+  const sc=DPR*S,kx=cv.width/W,ky=cv.height/H,ux=W/COLS,uy=H/ROWS;
+  ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(srcC,0,0);
   for(let j=0;j<ROWS;j++)for(let i=0;i<COLS;i++){
     const a=j*(COLS+1)+i,b=a+1,c=a+COLS+1,d=c+1;
-    const m=Math.abs(X[a]-ox[a])+Math.abs(Y[a]-oy[a])+Math.abs(X[d]-ox[d])+Math.abs(Y[d]-oy[d])
-           +Math.abs(X[b]-ox[b])+Math.abs(Y[b]-oy[b])+Math.abs(X[c]-ox[c])+Math.abs(Y[c]-oy[c]);
-    if(m<0.4)continue;
-    tri(a,b,c,sc);tri(b,d,c,sc);
+    const m=Math.abs(X[a]-ox[a])+Math.abs(Y[a]-oy[a])+Math.abs(X[d]-ox[d])+Math.abs(Y[d]-oy[d]);
+    if(m<0.3)continue;
+    // one affine transform per cell (no clipping), source rect slightly enlarged so neighbours overlap
+    const A=(X[b]-X[a])/ux,B=(Y[b]-Y[a])/ux,C=(X[c]-X[a])/uy,D=(Y[c]-Y[a])/uy;
+    const E=X[a]-A*ox[a]-C*oy[a],F=Y[a]-B*ox[a]-D*oy[a];
+    const x0=Math.max(0,ox[a]-1.5),y0=Math.max(0,oy[a]-1.5),x1=Math.min(W,ox[d]+1.5),y1=Math.min(H,oy[d]+1.5);
+    ctx.setTransform(A*sc,B*sc,C*sc,D*sc,E*sc,F*sc);
+    ctx.drawImage(srcC,x0*kx,y0*ky,(x1-x0)*kx,(y1-y0)*ky,x0,y0,x1-x0,y1-y0);
   }
-  // overlay in CSS px
   ctx.setTransform(DPR,0,0,DPR,0,0);
-  const cx=P.x*S,cy=P.y*S;
   if(P.in){
+    const cx=P.x*S,cy=P.y*S;
     const g=ctx.createRadialGradient(cx,cy,2,cx,cy,38);
     g.addColorStop(0,'rgba(255,255,255,.38)');g.addColorStop(1,'rgba(255,255,255,0)');
     ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,38,0,7);ctx.fill();
