@@ -35,9 +35,30 @@ export interface Ticket {
   endedAt: string | null;
 }
 
+/** 相談分類(住宅ローン、補助金など。管理画面で設定) */
+export interface Topic {
+  id: number;
+  name: string;
+  active: boolean;
+  sort: number;
+}
+
+/** 1回の相談(待ち札)に付けた相談内容の記録 */
+export interface Consult {
+  ticketId: string;
+  topics: number[];
+  /** 短い自由記述(100文字まで。個人が特定できる内容は書かない) */
+  note: string | null;
+  updatedAt: string;
+}
+
 export interface Snapshot {
   role: Role;
   now: string;
+  /** 閲覧者も相談内容を記録できるか */
+  viewerCanRecord?: boolean;
+  topics?: Topic[];
+  consults?: Consult[];
   desks: Desk[];
   visitors: Visitor[];
   tickets: Ticket[];

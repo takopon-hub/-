@@ -6,15 +6,18 @@ import { NextSheet } from './NextSheet';
 import { AwaySheet } from './Away';
 import { useAsk } from './Confirm';
 import { whereLabel } from './Visitors';
+import { ConsultSheet } from './ConsultSheet';
+import { consultMap, topicNames } from '../lib/consult';
 
 export function VisitorScreen({ id }: { id: string }) {
-  const { views, role, act, nowMs } = useStore();
+  const { views, role, act, nowMs, snap, canRecord } = useStore();
   const desks = useDeskMap();
   const ask = useAsk();
   const [sheet, setSheet] = useState(false);
   const [move, setMove] = useState(false);
   const [away, setAway] = useState(false);
   const [edit, setEdit] = useState(false);
+  const [record, setRecord] = useState<string | null>(null);
   const view = views.find((v) => v.visitor.id === id);
   if (!view) return <><BackLink to="visitors">相談者</BackLink><Empty>相談者が見つかりません</Empty></>;
   const { visitor, current, history, idle, wishesLeft } = view;
@@ -111,11 +114,23 @@ export function VisitorScreen({ id }: { id: string }) {
               {t.endedAt && t.status === 'done' && ` / 終了 ${hhmm(t.endedAt)}(${minutesBetween(t.startedAt, t.endedAt)}分)`}
             </small>
             {t.status === 'serving' && <Elapsed startedAt={t.startedAt} nowMs={nowMs} />}
+            {(t.status === 'done' || t.status === 'serving') && (() => {
+              const c = consultMap(snap?.consults).get(t.id);
+              return (
+                <div className="line">
+                  <span className={`grow consult-line ${c ? '' : 'none'}`}>
+                    相談内容: {c ? `${topicNames(c.topics, snap?.topics ?? []) || '—'}${c.note ? ` / ${c.note}` : ''}` : '未記録'}
+                  </span>
+                  {canRecord && <button className="btn small" onClick={() => setRecord(t.id)}>{c ? '修正' : '記録'}</button>}
+                </div>
+              );
+            })()}
           </li>
         ))}
         {visitor.status === 'left' && <li className="done"><strong>帰宅</strong></li>}
       </ol>
       {sheet && <NextSheet visitorId={id} onClose={() => setSheet(false)} />}
+      {record && <ConsultSheet ticketId={record} onClose={() => setRecord(null)} />}
       {away && current?.status === 'waiting' && <AwaySheet ticketId={current.id} visitorId={id} deskName={deskName(current.deskId)} onClose={() => setAway(false)} />}
       {move && current && <NextSheet visitorId={id} moveTicketId={current.id} fromDeskId={current.deskId} onClose={() => setMove(false)} />}
     </>

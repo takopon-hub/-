@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useStore } from '../lib/store';
 import { waitLabel } from '../lib/queue';
-import { noLabel } from '../lib/format';
+import { hhmm, noLabel } from '../lib/format';
+import { consultMap, topicNames } from '../lib/consult';
+import { ConsultSheet } from './ConsultSheet';
 import { BackLink, Badge, CategoryTag, Elapsed, Empty } from './common';
 import { NextSheet } from './NextSheet';
 import { GuideCard } from './Guide';
@@ -9,21 +11,39 @@ import { useAsk } from './Confirm';
 import { Sheet } from './common';
 
 export function DeskScreen({ id }: { id: number }) {
-  const { deskStates, snap, role, act, nowMs } = useStore();
+  const { deskStates, snap, role, act, nowMs, canRecord } = useStore();
   const ask = useAsk();
   const [next, setNext] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [guide, setGuide] = useState<string | null>(null);   // 終了→次の行き先→次の人の案内、を一連で進める
   const [move, setMove] = useState<{ ticketId: string; visitorId: string } | null>(null);
+  // 相談内容の記録。then があれば、閉じたあと「次の行き先」へ進む(操作者の終了の流れ)
+  const [record, setRecord] = useState<{ ticketId: string; then?: string } | null>(null);
   const s = deskStates.find((d) => d.desk.id === id);
   if (!s || !snap) return <><BackLink to="">ボード</BackLink><Empty>相談先が見つかりません</Empty></>;
   const op = role === 'operator';
   const visitor = (vid: string) => snap.visitors.find((v) => v.id === vid);
   const busy = s.serving.length >= s.desk.booths;
+  const consults = consultMap(snap.consults);
+  const topics = snap.topics ?? [];
+  const consultLine = (ticketId: string) => {
+    const c = consults.get(ticketId);
+    if (!c) return <span className="consult-line none">相談内容: 未記録</span>;
+    return <span className="consult-line">相談内容: {topicNames(c.topics, topics) || '—'}{c.note ? ` / ${c.note}` : ''}</span>;
+  };
+  const recordBtn = (ticketId: string) => canRecord && (
+    <button className="btn small" data-record={ticketId} onClick={() => setRecord({ ticketId })}>
+      {consults.has(ticketId) ? '内容を修正' : '内容を記録'}
+    </button>
+  );
 
   async function finish(ticketId: string, visitorId: string) {
     const r = await act('finish_ticket', { p_ticket_id: ticketId }, '相談終了');
-    if (r !== false) { setSentTo(null); setGuide(null); setNext(visitorId); }
+    if (r === false) return;
+    setSentTo(null); setGuide(null);
+    // 相談先の職員がまだ記録していなければ、続けて相談内容の記録を出す(記録せず次へも可)
+    if (canRecord && !consults.has(ticketId)) setRecord({ ticketId, then: visitorId });
+    else setNext(visitorId);
   }
 
   return (
@@ -43,10 +63,16 @@ export function DeskScreen({ id }: { id: number }) {
         {s.serving.map((t) => {
           const v = visitor(t.visitorId);
           return (
-            <li key={t.id} className="item">
-              <a className="grow name" href={`#/visitor/${t.visitorId}`}>{noLabel(v)}</a>
-              <Elapsed startedAt={t.startedAt} nowMs={nowMs} />
-              {op && <button className="btn primary" onClick={() => finish(t.id, t.visitorId)}>終了</button>}
+            <li key={t.id} className="item stack">
+              <div className="line">
+                <a className="grow name" href={`#/visitor/${t.visitorId}`}>{noLabel(v)}</a>
+                <Elapsed startedAt={t.startedAt} nowMs={nowMs} />
+                {op && <button className="btn primary" onClick={() => finish(t.id, t.visitorId)}>終了</button>}
+              </div>
+              <div className="line sub-actions">
+                <span className="grow">{consultLine(t.id)}</span>
+                {recordBtn(t.id)}
+              </div>
             </li>
           );
         })}
@@ -115,6 +141,27 @@ export function DeskScreen({ id }: { id: number }) {
           呼び出しても不在(食事など)の方は「不在 → 次の人と入替」で、次の方を先に案内できます。
           行列の動きが悪いときは「別の相談先へ付け替え」で新しい行列の最後尾に移せます。
         </p>
+      )}
+      <h3 className="section">相談済み ({s.done.length}件)</h3>
+      {s.done.length === 0 && <Empty>相談を終えた方はまだいません</Empty>}
+      <ul className="list">
+        {s.done.map((t) => (
+          <li key={t.id} className="item">
+            <span className="grow">
+              <a className="name" href={`#/visitor/${t.visitorId}`}>{noLabel(visitor(t.visitorId))}</a>
+              <small> {hhmm(t.endedAt)}終了</small>
+              {consultLine(t.id)}
+            </span>
+            {recordBtn(t.id)}
+          </li>
+        ))}
+      </ul>
+      {canRecord && s.done.some((t) => !consults.has(t.id)) && (
+        <p className="hint">「未記録」の相談は、あとからでも「内容を記録」で記録できます。</p>
+      )}
+      {record && (
+        <ConsultSheet ticketId={record.ticketId} skipLabel={record.then ? '記録せず次へ' : undefined}
+          onClose={() => { const then = record.then; setRecord(null); if (then) setNext(then); }} />
       )}
       {next && (
         <NextSheet visitorId={next} onChosen={setSentTo}

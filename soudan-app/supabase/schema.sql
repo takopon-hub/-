@@ -25,7 +25,8 @@ begin
     where p.pronamespace = 'public'::regnamespace
       and p.proname in ('snapshot', 'get_log', 'register_visitor', 'update_visitor', 'enqueue', 'start_ticket',
                         'finish_ticket', 'cancel_ticket', 'revert_ticket', 'swap_tickets', 'move_ticket', 'away_ticket', 'resume_ticket',
-                        'leave_visitor', 'reopen_visitor', 'upsert_desk', 'set_passcodes', 'purge_all')
+                        'leave_visitor', 'reopen_visitor', 'upsert_desk', 'set_passcodes', 'purge_all',
+                        'save_consult', 'upsert_topic', 'set_record_policy')
   loop
     execute 'drop function ' || r.f;
   end loop;
@@ -98,11 +99,32 @@ create table if not exists app.op_log (
   detail text not null default ''   -- 受付番号など。個人情報は入れない
 );
 
+-- 相談内容の記録(第5版)。相談先ごとの1回の相談(待ち札)に、相談分類(複数)と短い自由記述を付ける。
+-- 自由記述は100文字まで。氏名・住所・電話番号など個人が特定できる内容は書かない運用(画面に注意書き)。
+create table if not exists app.topic (
+  id     serial primary key,
+  name   text    not null check (length(name) between 1 and 30),
+  active boolean not null default true,
+  sort   int     not null default 0
+);
+
+create table if not exists app.consult (
+  ticket_id  uuid primary key references app.ticket (id) on delete cascade,
+  topics     int[] not null default '{}',
+  note_text  text check (note_text is null or length(note_text) <= 100),
+  updated_at timestamptz not null default now()
+);
+
+-- 閲覧用パスコードの職員(相談先の職員)にも相談内容の記録を許すか(管理画面で切り替え)
+alter table app.config add column if not exists viewer_can_record boolean not null default true;
+
 alter table app.config  enable row level security;
 alter table app.desk    enable row level security;
 alter table app.visitor enable row level security;
 alter table app.ticket  enable row level security;
 alter table app.op_log  enable row level security;
+alter table app.topic   enable row level security;
+alter table app.consult enable row level security;
 
 -- ---------------------------------------------------------------- 内部関数
 
@@ -177,6 +199,14 @@ begin
   return jsonb_build_object(
     'role', r,
     'now', now(),
+    'viewerCanRecord', (select viewer_can_record from app.config),
+    'topics', coalesce((
+      select jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'active', x.active, 'sort', x.sort)
+        order by x.sort, x.id) from app.topic x), '[]'::jsonb),
+    'consults', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'ticketId', c.ticket_id, 'topics', to_jsonb(c.topics), 'note', c.note_text, 'updatedAt', c.updated_at
+      ) order by c.updated_at) from app.consult c), '[]'::jsonb),
     'desks', coalesce((
       select jsonb_agg(jsonb_build_object(
         'id', d.id, 'name', d.name, 'category', d.category, 'booths', d.booths, 'active', d.active, 'sort', d.sort
@@ -464,6 +494,61 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- ---------------------------------------------------------------- 公開 RPC: 相談内容の記録
+
+-- 相談中・相談済みの待ち札に、相談分類と短い自由記述を記録する(上書き保存。分類も記述も空なら記録を消す)。
+-- 操作者に加え、管理画面で許可していれば閲覧者(相談先の職員)も記録できる。ほかの操作は従来どおり操作者のみ。
+create or replace function public.save_consult(p_pass text, p_ticket_id uuid, p_topics int[], p_note text default null) returns jsonb
+language plpgsql security definer set search_path = app, public as $$
+declare r text := app.role_of(p_pass); t app.ticket; tp int[]; n text := nullif(btrim(coalesce(p_note, '')), '');
+begin
+  if r is null then raise exception 'E_AUTH: パスコードが違います'; end if;
+  if r = 'viewer' and not (select viewer_can_record from app.config) then
+    raise exception 'E_FORBIDDEN: 相談内容の記録は操作者のみ行えます';
+  end if;
+  select * into t from app.ticket where id = p_ticket_id;
+  if not found then raise exception 'E_NOT_FOUND: 相談の記録が見つかりません'; end if;
+  if t.status not in ('serving', 'done') then raise exception 'E_BAD_STATE: 相談中・相談済みの方だけ記録できます'; end if;
+  select coalesce(array_agg(distinct x order by x), '{}') into tp from unnest(coalesce(p_topics, '{}')) x;
+  if exists (select 1 from unnest(tp) x where not exists (select 1 from app.topic where id = x)) then
+    raise exception 'E_INPUT: 存在しない相談分類が選ばれています';
+  end if;
+  if length(n) > 100 then raise exception 'E_INPUT: 自由記述は100文字以内にしてください'; end if;
+  if cardinality(tp) = 0 and n is null then
+    delete from app.consult where ticket_id = p_ticket_id;
+  else
+    insert into app.consult (ticket_id, topics, note_text, updated_at) values (p_ticket_id, tp, n, now())
+      on conflict (ticket_id) do update set topics = excluded.topics, note_text = excluded.note_text, updated_at = now();
+  end if;
+  perform app.log('相談内容を記録', app.visitor_no(t.visitor_id) || ' desk ' || t.desk_id || case when r = 'viewer' then '(閲覧者)' else '' end);
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.upsert_topic(p_pass text, p_id int, p_name text, p_active boolean, p_sort int) returns jsonb
+language plpgsql security definer set search_path = app, public as $$
+declare v_id int := p_id;
+begin
+  perform app.require_operator(p_pass);
+  if length(btrim(coalesce(p_name, ''))) not between 1 and 30 then raise exception 'E_INPUT: 相談分類名を1〜30文字で入力してください'; end if;
+  if p_id is null then
+    insert into app.topic (name, active, sort) values (btrim(p_name), coalesce(p_active, true), coalesce(p_sort, 0)) returning id into v_id;
+  else
+    update app.topic set name = btrim(p_name), active = coalesce(p_active, active), sort = coalesce(p_sort, sort) where id = p_id;
+    if not found then raise exception 'E_NOT_FOUND: 相談分類が見つかりません'; end if;
+  end if;
+  perform app.log('相談分類を設定', v_id::text);
+  return jsonb_build_object('ok', true, 'id', v_id);
+end $$;
+
+create or replace function public.set_record_policy(p_pass text, p_viewer_can_record boolean) returns jsonb
+language plpgsql security definer set search_path = app, public as $$
+begin
+  perform app.require_operator(p_pass);
+  update app.config set viewer_can_record = coalesce(p_viewer_can_record, true) where id;
+  perform app.log('記録の権限を変更', case when p_viewer_can_record then '閲覧者も可' else '操作者のみ' end);
+  return jsonb_build_object('ok', true);
+end $$;
+
 -- ---------------------------------------------------------------- 公開 RPC: 管理
 
 create or replace function public.upsert_desk(
@@ -496,7 +581,7 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
--- 相談会終了後の全削除。個人情報(相談者・待ち札)と操作ログを消し、必要ならパスコードも無効化する。
+-- 相談会終了後の全削除。相談者・待ち札・相談内容の記録と操作ログを消し、必要ならパスコードも無効化する。
 -- ※ Supabase は where のない delete / update を API 経由で拒否するため、すべて where を付けている。
 create or replace function public.purge_all(p_pass text, p_confirm text, p_revoke_passcodes boolean default false) returns jsonb
 language plpgsql security definer set search_path = app, public as $$
@@ -505,6 +590,7 @@ begin
   perform app.require_operator(p_pass);
   if p_confirm is distinct from '全データを削除' then raise exception 'E_CONFIRM: 確認の文字が一致しません'; end if;
   select count(*) into n from app.visitor;
+  delete from app.consult where true;
   delete from app.ticket where true;
   delete from app.visitor where true;
   delete from app.op_log where true;
@@ -524,3 +610,12 @@ select * from (values
   ('熊本県信用組合', 'finance', 270), ('JA八代', 'finance', 280), ('九州労働金庫', 'finance', 290), ('住宅金融支援機構', 'finance', 300)
 ) as v(name, category, sort)
 where not exists (select 1 from app.desk);
+
+-- 相談分類の初期値(管理画面で追加・名前変更・休止できる)
+insert into app.topic (name, sort)
+select * from (values
+  ('住宅ローン(新規借入)', 10), ('返済・条件変更', 20), ('二重ローン・被災ローン減免制度', 30),
+  ('公的支援・補助金', 40), ('再建・建替え', 50), ('修繕・リフォーム', 60), ('建物の被害・安全性', 70),
+  ('住まい探し(賃貸・公営住宅)', 80), ('法律(相続・契約・境界など)', 90), ('税金', 100), ('保険・共済', 110), ('その他', 120)
+) as v(name, sort)
+where not exists (select 1 from app.topic);

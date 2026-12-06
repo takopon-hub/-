@@ -3,6 +3,7 @@ import { useStore, storage } from '../lib/store';
 import { readyDesks, waitLabel, waitLevel, type DeskState } from '../lib/queue';
 import { CATEGORY_LABEL, hhmm, minutesBetween, noLabel } from '../lib/format';
 import { GuideCard } from './Guide';
+import { consultMap, topicNames } from '../lib/consult';
 import { Badge, CATEGORIES, CategoryTag, Elapsed, go } from './common';
 
 const MY_KEY = 'soudan.myDesk';
@@ -86,6 +87,7 @@ function DeskCard({ s, nowMs, mine, onStar }: { s: DeskState; nowMs: number; min
   const ready = s.desk.active && s.waiting.length > 0 && s.serving.length < s.desk.booths;
   const { snap } = useStore();
   const vname = (id: string) => snap?.visitors.find((v) => v.id === id);
+  const consults = consultMap(snap?.consults);
   const n = s.waiting.length;
   const lv = waitLevel(n);
   return (
@@ -130,7 +132,12 @@ function DeskCard({ s, nowMs, mine, onStar }: { s: DeskState; nowMs: number; min
             {s.done.map((t) => {
               const v = vname(t.visitorId);
               const m = minutesBetween(t.startedAt, t.endedAt);
-              return <li key={t.id}>{noLabel(v)}{m !== null && <small> {m}分({hhmm(t.endedAt)}終了)</small>}</li>;
+              const c = consults.get(t.id);
+              return (
+                <li key={t.id}>{noLabel(v)}{m !== null && <small> {m}分({hhmm(t.endedAt)}終了)</small>}
+                  <span className={`consult-line ${c ? '' : 'none'}`}>{c ? topicNames(c.topics, snap?.topics ?? []) || '記録あり' : '相談内容 未記録'}</span>
+                </li>
+              );
             })}
           </ol>
         )}

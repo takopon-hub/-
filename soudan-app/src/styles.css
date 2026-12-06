@@ -242,3 +242,21 @@ legend { font-weight: 700; font-size: 14px; padding: 0; margin-bottom: 6px; }
 .record summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
 .record ol { margin: 4px 0 0; padding-left: 22px; line-height: 1.6; }
 .desk.lv5 .record { color: #fff; }
+
+/* 相談内容の記録・集計(第5版) */
+textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; resize: vertical; }
+textarea:focus-visible { outline: 3px solid #f5a623; outline-offset: 2px; }
+.caution { margin: 0 0 6px; padding: 6px 10px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); font-size: 13px; font-weight: 700; }
+.hint.right { text-align: right; margin: 2px 0 0; }
+.consult-line { display: block; font-size: 13px; color: var(--sub); }
+.consult-line.none { color: var(--warn); font-weight: 700; }
+.sum-table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--card); border-radius: 10px; overflow: hidden; }
+.sum-table th, .sum-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.sum-table td.num, .sum-table th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bar { display: block; height: 8px; border-radius: 4px; background: var(--primary); margin-top: 3px; min-width: 2px; }
+.table-wrap { overflow-x: auto; }
+.topic-edit { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.topic-edit input:not([type=number]) { flex: 1 1 160px; width: auto; }
+.topic-edit.off { opacity: .6; }
+.sum-table td:first-child { min-width: 8.5em; }
+.sum-table tr.zero td { color: var(--sub); }

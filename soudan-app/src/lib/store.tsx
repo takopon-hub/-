@@ -19,6 +19,8 @@ export interface Toast { id: number; text: string; kind: 'info' | 'error' }
 interface Ctx {
   role: Role | null;
   snap: Snapshot | null;
+  /** 相談内容を記録できるか(操作者、または許可されている閲覧者) */
+  canRecord: boolean;
   nowMs: number;
   deskStates: DeskState[];
   views: VisitorView[];
@@ -155,7 +157,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const views = useMemo(() => (snap ? visitorViews(snap.visitors, snap.tickets) : []), [snap]);
 
   const value: Ctx = {
-    role: snap?.role ?? null, snap, nowMs, deskStates, views, online, lastOkAt, pending, toasts,
+    role: snap?.role ?? null, snap, nowMs,
+    canRecord: snap?.role === 'operator' || (snap?.role === 'viewer' && snap.viewerCanRecord !== false), deskStates, views, online, lastOkAt, pending, toasts,
     login, logout, act, call, notify, refresh,
   };
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;

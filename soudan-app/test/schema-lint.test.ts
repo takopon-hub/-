@@ -22,6 +22,14 @@ describe('schema.sql', () => {
     expect(visitorTable).not.toMatch(/\btext\b(?! *\[)[^,]*check \(length/i);
   });
 
+  it('自由記述は相談内容の記録(app.consult.note_text)だけに置き、100文字以内に制限する', () => {
+    const consult = body.match(/create table if not exists app\.consult \(([\s\S]*?)\);/i)![1];
+    expect(consult).toMatch(/note_text\s+text check \(note_text is null or length\(note_text\) <= 100\)/);
+    expect(consult).not.toMatch(/visitor_id/);   // 相談者に直接ひも付く自由記述にしない(待ち札単位)
+    const others = body.replace(/create table if not exists app\.consult \([\s\S]*?\);/i, '');
+    expect(others.match(/create table[\s\S]*?\);/gi)!.join('\n')).not.toMatch(/note_text/);
+  });
+
   it('public の関数はすべてパスコードを先頭引数に取る(権限判定の漏れ防止)', () => {
     const funcs = [...body.matchAll(/create or replace function public\.(\w+)\(\s*(\w+)/gi)];
     expect(funcs.length).toBeGreaterThan(10);

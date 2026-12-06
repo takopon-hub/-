@@ -7,6 +7,7 @@ import { Login } from './ui/Login';
 import { Register } from './ui/Register';
 import { ConfirmProvider } from './ui/Confirm';
 import { ThemeButton } from './ui/ThemeButton';
+import { Summary } from './ui/Summary';
 import { VisitorScreen } from './ui/VisitorScreen';
 import { Visitors } from './ui/Visitors';
 
@@ -34,12 +35,13 @@ function Main() {
   const route = useRoute();
   const op = role === 'operator';
   const [page, arg] = route;
-  const tab = page === 'register' ? 'register' : page === 'visitors' || page === 'visitor' ? 'visitors' : page === 'admin' ? 'admin' : 'board';
+  const tab = page === 'register' ? 'register' : page === 'visitors' || page === 'visitor' ? 'visitors' : page === 'admin' ? 'admin' : page === 'summary' ? 'summary' : 'board';
 
   const tabs: Array<[string, string, string]> = [
     ['board', '', 'ボード'],
     ...(op ? [['register', 'register', '受付'] as [string, string, string]] : []),
     ['visitors', 'visitors', '相談者'],
+    ['summary', 'summary', '集計'],
     ...(op ? [['admin', 'admin', '管理'] as [string, string, string]] : []),
   ];
 
@@ -63,6 +65,7 @@ function Main() {
           : page === 'visitors' ? <Visitors initial={arg === 'idle' ? 'idle' : undefined} key={arg ?? ''} />
           : page === 'register' && op ? <Register />
           : page === 'admin' && op ? <Admin />
+          : page === 'summary' ? <Summary />
           : <Board />}
       </main>
       <nav className="tabs" aria-label="メニュー">

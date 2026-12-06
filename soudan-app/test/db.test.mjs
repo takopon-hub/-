@@ -256,14 +256,64 @@ test('離席: 誰も先に案内されなければ、戻ると元の位置(真�
   assert.deepEqual(await mine(), [a.v, b.v, c.v]);
 });
 
+test('相談内容の記録: 分類(複数)と短い自由記述を待ち札ごとに上書き保存。閲覧者も記録でき、管理で禁止できる', { skip }, async () => {
+  const d = await deskId('熊本中央信用金庫');
+  const a = await reg('記録A', d);
+  const s0 = await snap();
+  assert.equal(s0.topics.length, 12, '初期の相談分類');
+  assert.equal(s0.viewerCanRecord, true);
+  const [t1, t2] = s0.topics.map((x) => x.id);
+  await fails(rpc('save_consult', [OP, a.t, [t1], null]), 'E_BAD_STATE');     // 待機中は記録できない
+  await rpc('start_ticket', [OP, a.t, null]);
+  await rpc('save_consult', [VW, a.t, [t2, t1, t1], ' 返済期間の延長 ']);        // 閲覧者も可。重複・空白は整える
+  let c = (await snap(VW)).consults.find((x) => x.ticketId === a.t);
+  assert.deepEqual([c.topics, c.note], [[t1, t2].sort((x, y) => x - y), '返済期間の延長']);
+  await rpc('finish_ticket', [OP, a.t]);
+  await rpc('save_consult', [OP, a.t, [t2], '']);                               // 上書き(再送しても同じ結果)
+  await rpc('save_consult', [OP, a.t, [t2], '']);
+  c = (await snap()).consults.filter((x) => x.ticketId === a.t);
+  assert.equal(c.length, 1);
+  assert.deepEqual([c[0].topics, c[0].note], [[t2], null]);
+  await fails(rpc('save_consult', [OP, a.t, [999999], null]), 'E_INPUT');
+  await fails(rpc('save_consult', [OP, a.t, [t1], 'あ'.repeat(101)]), 'E_INPUT');
+  await fails(rpc('save_consult', ['wrong-pass', a.t, [t1], null]), 'E_AUTH');
+  // 管理で「操作者のみ」にすると閲覧者は記録できない
+  await fails(rpc('set_record_policy', [VW, false]), 'E_FORBIDDEN');
+  await rpc('set_record_policy', [OP, false]);
+  await fails(rpc('save_consult', [VW, a.t, [t1], null]), 'E_FORBIDDEN');
+  await rpc('set_record_policy', [OP, true]);
+  // 分類も記述も空にすると記録が消える
+  await rpc('save_consult', [OP, a.t, [], null]);
+  assert.equal((await snap()).consults.some((x) => x.ticketId === a.t), false);
+  await rpc('save_consult', [OP, a.t, [t1], null]);
+  const log = await rpc('get_log', [OP]);
+  assert.ok(log.some((l) => l.action === '相談内容を記録' && /\(閲覧者\)$/.test(l.detail)));
+});
+
+test('相談分類の追加・名前変更・休止は操作者のみ。schema.sql を再実行しても分類は増えず記録も残る', { skip }, async () => {
+  const r = await rpc('upsert_topic', [OP, null, '臨時の分類', true, 500]);
+  await rpc('upsert_topic', [OP, r.id, '臨時の分類2', false, 501]);
+  const t = (await snap()).topics.find((x) => x.id === r.id);
+  assert.deepEqual([t.name, t.active, t.sort], ['臨時の分類2', false, 501]);
+  await fails(rpc('upsert_topic', [OP, null, '', true, 0]), 'E_INPUT');
+  await fails(rpc('upsert_topic', [VW, null, 'x', true, 0]), 'E_FORBIDDEN');
+  const before = (await snap()).consults.length;
+  await db.query(schema);
+  const s = await snap();
+  assert.equal(s.topics.length, 13);
+  assert.equal(s.consults.length, before);
+});
+
 test('全削除: 確認文字が必要。相談者・待ち札・ログが消え、相談先は残り、パスコードを無効化できる', { skip }, async () => {
   await fails(rpc('purge_all', [OP, 'delete', false]), 'E_CONFIRM');
+  assert.ok((await db.query('select count(*)::int n from app.consult')).rows[0].n > 0, '削除前は相談内容の記録がある');
   const r = await rpc('purge_all', [OP, '全データを削除', false]);
   assert.ok(r.deletedVisitors > 0);
-  for (const t of ['visitor', 'ticket', 'op_log']) {
+  for (const t of ['visitor', 'ticket', 'consult', 'op_log']) {
     assert.equal((await db.query(`select count(*)::int n from app.${t}`)).rows[0].n, 0);
   }
   assert.ok((await db.query('select count(*)::int n from app.desk')).rows[0].n >= 16);
+  assert.ok((await db.query('select count(*)::int n from app.topic')).rows[0].n >= 12, '相談分類の設定は残る');
   assert.equal((await snap()).role, 'operator');                          // パスコードは残る
   await rpc('purge_all', [OP, '全データを削除', true]);
   await fails(rpc('snapshot', [OP]), 'E_AUTH');                           // パスコード失効

@@ -128,9 +128,17 @@ async function login(page, pass) {
     await shot(op, '05-desk-overtime');
   }
 
-  // --- 終了 → 次の行き先: 佐藤は希望なし → 弁護士会①へ
+  // --- 終了 → 相談内容の記録(分類を複数選び、短い補足)→ 次の行き先: 佐藤は希望なし → 弁護士会①へ
   await op.click('button:has-text("終了")');
-  await op.waitForSelector('[role=dialog]');
+  await op.waitForSelector('[role=dialog]:has-text("相談内容の記録")');
+  assert.match(await op.locator('[role=dialog]').innerText(), /個人が特定できる内容は書かないでください/, '自由記述に注意書き');
+  assert.equal(await op.locator('#consult-note').getAttribute('maxlength'), '100');
+  await op.click('[role=dialog] button[data-topic="住宅ローン(新規借入)"]');
+  await op.click('[role=dialog] button[data-topic="公的支援・補助金"]');
+  await op.fill('#consult-note', '返済期間の延長を希望');
+  await shot(op, '05a-consult-sheet');
+  await op.click('[role=dialog] button:has-text("記録する")');
+  await op.waitForSelector('[role=dialog] h2:has-text("次の行き先")');
   assert.equal(await op.locator('[role=dialog] h3:has-text("受付時に希望していた")').count(), 0);
   await op.click('[role=dialog] button.row-btn:has-text("熊本弁護士会①")');
   await op.waitForSelector('[data-confirm-ok]');
@@ -145,6 +153,8 @@ async function login(page, pass) {
   await op.click('[data-confirm-ok]');
   await op.waitForSelector('ul.list li:has-text("001番")');
   await op.click('button:has-text("終了")');
+  await op.waitForSelector('[role=dialog]:has-text("相談内容の記録")');
+  await op.click('[role=dialog] button:has-text("記録せず次へ")');            // 記録はあとで相談先の職員が行う
   await op.waitForSelector('[role=dialog] h3:has-text("受付時に希望していた")');
   const wished = await op.locator('[role=dialog] ul.list').first().locator('li strong').allInnerTexts();
   assert.deepEqual(wished.sort(), ['熊本弁護士会①', '熊本銀行'].sort());
@@ -164,6 +174,37 @@ async function login(page, pass) {
   const vwText = await vw.locator('main').innerText();
   assert.ok(vwText.includes('熊本銀行') && !/携帯|電話/.test(vwText), '閲覧者に電話・携帯の表示がない');
   await shot(vw, '07-visitor-viewer');
+
+  // --- 閲覧者(相談先の職員)も、相談先画面の「相談済み」から相談内容を記録できる(受付・案内のボタンは出ない)
+  await vw.goto(`${BASE}/#/`);
+  await vw.click('article.desk:has(h3:text-is("肥後銀行")) h3');
+  await vw.waitForSelector('h3.section:has-text("相談済み")');
+  assert.equal(await vw.locator('button:has-text("案内して開始")').count(), 0);
+  const unrec = vw.locator('ul.list li', { hasText: '001番' }).filter({ hasText: '未記録' });
+  await unrec.locator('button:has-text("内容を記録")').click();
+  await vw.waitForSelector('[role=dialog]:has-text("相談内容の記録")');
+  await vw.click('[role=dialog] button[data-topic="二重ローン・被災ローン減免制度"]');
+  await vw.click('[role=dialog] button[data-topic="住宅ローン(新規借入)"]');
+  await vw.click('[role=dialog] button:has-text("記録する")');
+  await vw.waitForSelector('ul.list li:has-text("001番"):has-text("二重ローン")');
+  assert.equal(await vw.locator('.consult-line.none').count(), 0, '肥後銀行の相談はすべて記録済み');
+  await shot(vw, '07a-desk-consults-viewer');
+
+  // --- 集計: 分類別・相談先別。閲覧者には CSV ボタンを出さない
+  await vw.click('nav.tabs a:has-text("集計")');
+  await vw.waitForSelector('table[aria-label="相談分類別の件数"]');
+  const topRow = await vw.locator('table[aria-label="相談分類別の件数"] tbody tr').first().innerText();
+  assert.match(topRow, /住宅ローン\(新規借入\)\s+2\s+100%/, '住宅ローンが2件で最多');
+  assert.match(await vw.locator('table[aria-label="相談先別の件数"]').innerText(), /肥後銀行[\s\S]*?2\s+2/);
+  assert.equal(await vw.locator('button:has-text("CSV"), button:has-text("明細")').count(), 0);
+  await shot(vw, '07d-summary-viewer');
+  await op.click('nav.tabs a:has-text("集計")');
+  await op.waitForSelector('button:has-text("明細")');
+  const [dl] = await Promise.all([op.waitForEvent('download'), op.click('button:has-text("明細")')]);
+  const csv = require('node:fs').readFileSync(await dl.path(), 'utf8');
+  assert.ok(csv.startsWith('\ufeff受付番号,相談先'), 'BOM 付き CSV(Excel で文字化けしない)');
+  assert.match(csv, /002,肥後銀行,金融機関,相談済み,.*住宅ローン\(新規借入\)、公的支援・補助金,1,0,0,1,.*返済期間の延長を希望/);
+  await shot(op, '07e-summary-operator');
 
   // --- 離席: 相談者画面から、説明・了承つきで待ち行列から外れる → 戻ると最後尾
   await op.click('nav.tabs a:has-text("相談者")');
@@ -230,7 +271,7 @@ async function login(page, pass) {
   await op.waitForSelector('#pass');
   await vw.waitForSelector('#pass', { timeout: 8000 });
   if (pg) {
-    for (const t of ['visitor', 'ticket', 'op_log']) {
+    for (const t of ['visitor', 'ticket', 'consult', 'op_log']) {
       assert.equal((await pg.query(`select count(*)::int n from app.${t}`)).rows[0].n, 0, `${t} が空になる`);
     }
   }
