@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ApiError } from '../lib/api';
+import { ApiError, NetworkError } from '../lib/api';
 import { useStore } from '../lib/store';
 
 export function Login() {
@@ -15,7 +15,14 @@ export function Login() {
     try {
       await login(pass.trim());
     } catch (e2) {
-      setErr(e2 instanceof ApiError ? 'パスコードが違います' : '通信できません。電波を確認してもう一度お試しください');
+      if (e2 instanceof ApiError) {
+        // パスコード違い以外(関数が見つからない等)は、原因が分かるようにサーバーの説明を出す
+        setErr(e2.code === 'E_AUTH' ? 'パスコードが違います' : `ログインできません: ${e2.message}(${e2.status})`);
+      } else if (e2 instanceof NetworkError && e2.message !== '通信できません') {
+        setErr(`ログインできません: ${e2.message}`);
+      } else {
+        setErr('通信できません。電波を確認してもう一度お試しください');
+      }
     } finally {
       setBusy(false);
     }

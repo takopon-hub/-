@@ -31,13 +31,25 @@ export const httpTransport: Transport = async (fn, args) => {
   } finally {
     clearTimeout(timer);
   }
-  if (res.ok) return res.json();
-  if (res.status >= 500 || res.status === 429 || res.status === 408) throw new NetworkError(`サーバーが応答しません(${res.status})`);
+  if (res.ok) {
+    try {
+      return await res.json();
+    } catch {
+      // 接続先の設定違いなどで、APIではなくWebページ(HTML)が返ってきた
+      throw new NetworkError('サーバーの応答を読み取れません。接続先(VITE_API_URL)の設定を確認してください');
+    }
+  }
   let message = `エラー(${res.status})`;
+  let code = '';
   try {
-    const body = (await res.json()) as { message?: string };
+    const body = (await res.json()) as { message?: string; code?: string };
     if (body.message) message = body.message;
+    if (body.code) code = body.code;
   } catch { /* 本文なし */ }
+  if (res.status >= 500 || res.status === 429 || res.status === 408) {
+    // 原因の切り分けができるよう、状態コードとサーバーの説明を残す(再送してよい失敗)
+    throw new NetworkError(`サーバーが応答しません(${res.status}${code ? ' ' + code : ''}${message.startsWith('エラー(') ? '' : ': ' + message})`);
+  }
   const m = /^(E_[A-Z_]+):\s*(.*)$/s.exec(message);
   throw new ApiError(m ? m[1] : 'E_UNKNOWN', m ? m[2] : message, res.status);
 };
