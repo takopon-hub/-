@@ -1,0 +1,4 @@
+data/*
+!data/.gitkeep
+config/settings.json
+node_modules/

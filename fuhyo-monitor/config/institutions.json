@@ -1,0 +1,25 @@
+{
+  "_note": "九州財務局管内(熊本・大分・宮崎・鹿児島)の信用金庫・信用組合。2026年12月時点の公開情報をもとに作成。合併・名称変更があれば編集してください。aliasesは記事の照合に使う略称です。excludeは照合から除外する語句です。",
+  "institutions": [
+    { "id": "kumamoto-shinkin", "name": "熊本信用金庫", "type": "信用金庫", "pref": "熊本", "aliases": ["熊本信金"], "exclude": [] },
+    { "id": "kumamoto-daiichi-shinkin", "name": "熊本第一信用金庫", "type": "信用金庫", "pref": "熊本", "aliases": ["熊本第一信金"], "exclude": [] },
+    { "id": "kumamoto-chuo-shinkin", "name": "熊本中央信用金庫", "type": "信用金庫", "pref": "熊本", "aliases": ["熊本中央信金"], "exclude": [] },
+    { "id": "amakusa-shinkin", "name": "天草信用金庫", "type": "信用金庫", "pref": "熊本", "aliases": ["天草信金"], "exclude": [] },
+    { "id": "kumamoto-ken-shinkumi", "name": "熊本県信用組合", "type": "信用組合", "pref": "熊本", "aliases": ["熊本県信組"], "exclude": [] },
+    { "id": "kumamoto-ishi-shinkumi", "name": "熊本県医師信用組合", "type": "信用組合", "pref": "熊本", "aliases": ["熊本県医師信組"], "exclude": [] },
+    { "id": "oita-shinkin", "name": "大分信用金庫", "type": "信用金庫", "pref": "大分", "aliases": ["大分信金"], "exclude": [] },
+    { "id": "oita-mirai-shinkin", "name": "大分みらい信用金庫", "type": "信用金庫", "pref": "大分", "aliases": ["大分みらい信金"], "exclude": [] },
+    { "id": "hita-shinkin", "name": "日田信用金庫", "type": "信用金庫", "pref": "大分", "aliases": ["日田信金"], "exclude": [] },
+    { "id": "oita-ken-shinkumi", "name": "大分県信用組合", "type": "信用組合", "pref": "大分", "aliases": ["大分県信組"], "exclude": [] },
+    { "id": "miyazaki-daiichi-shinkin", "name": "宮崎第一信用金庫", "type": "信用金庫", "pref": "宮崎", "aliases": ["宮崎第一信金"], "exclude": [] },
+    { "id": "nobeoka-shinkin", "name": "延岡信用金庫", "type": "信用金庫", "pref": "宮崎", "aliases": ["延岡信金"], "exclude": [] },
+    { "id": "takanabe-shinkin", "name": "高鍋信用金庫", "type": "信用金庫", "pref": "宮崎", "aliases": ["高鍋信金"], "exclude": [] },
+    { "id": "miyazaki-nanbu-shinkumi", "name": "宮崎県南部信用組合", "type": "信用組合", "pref": "宮崎", "aliases": ["宮崎県南部信組"], "exclude": [] },
+    { "id": "kagoshima-shinkin", "name": "鹿児島信用金庫", "type": "信用金庫", "pref": "鹿児島", "aliases": ["鹿児島信金"], "exclude": [] },
+    { "id": "kagoshima-sogo-shinkin", "name": "鹿児島相互信用金庫", "type": "信用金庫", "pref": "鹿児島", "aliases": ["鹿児島相互信金"], "exclude": [] },
+    { "id": "amami-oshima-shinkin", "name": "奄美大島信用金庫", "type": "信用金庫", "pref": "鹿児島", "aliases": ["奄美大島信金"], "exclude": [] },
+    { "id": "kagoshima-kogyo-shinkumi", "name": "鹿児島興業信用組合", "type": "信用組合", "pref": "鹿児島", "aliases": ["鹿児島興業信組"], "exclude": [] },
+    { "id": "kagoshima-ishi-shinkumi", "name": "鹿児島県医師信用組合", "type": "信用組合", "pref": "鹿児島", "aliases": ["鹿児島県医師信組"], "exclude": [] },
+    { "id": "amami-shinkumi", "name": "奄美信用組合", "type": "信用組合", "pref": "鹿児島", "aliases": ["奄美信組"], "exclude": [] }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "fuhyo-monitor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "九州財務局管内の信用金庫・信用組合の風評リスク情報を集約するダッシュボード",
+  "scripts": {
+    "start": "node server.js",
+    "collect": "node collect.js",
+    "demo": "node server.js --demo",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=18" },
+  "optionalDependencies": { "nodemailer": "^6.9.0" }
+}

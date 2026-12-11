@@ -1,0 +1,17 @@
+{
+  "_note": "settings.json にコピーして編集してください。settings.json はGitに含めません。",
+  "port": 8787,
+  "collectIntervalHours": 3,
+  "newsLookbackDays": 7,
+  "spike": { "recentDays": 3, "baselineDays": 28, "minCount": 3, "ratio": 3 },
+  "notify": {
+    "minLevel": "high",
+    "notifySpikes": true,
+    "email": {
+      "enabled": false,
+      "to": "alert@example.jp",
+      "from": "fuhyo-monitor@example.jp",
+      "smtp": { "host": "smtp.example.jp", "port": 587, "secure": false, "user": "", "pass": "" }
+    }
+  }
+}

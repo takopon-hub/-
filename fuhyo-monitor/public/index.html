@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>風評モニター（九州財務局管内 信金・信組）</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>風評モニター</h1>
+    <p class="sub">九州財務局管内（熊本・大分・宮崎・鹿児島）の信用金庫・信用組合</p>
+  </div>
+  <div class="top-right">
+    <span id="demo-badge" class="demo-badge" hidden>デモ表示（架空のサンプルデータ）</span>
+    <span id="last-collect" class="muted"></span>
+    <button id="btn-collect" type="button">今すぐ収集</button>
+  </div>
+</header>
+
+<main>
+  <section class="kpis" aria-label="概況">
+    <div class="kpi"><div class="kpi-label">リスク「高」の機関</div><div class="kpi-value" id="kpi-high">-</div></div>
+    <div class="kpi"><div class="kpi-label">言及が急増している機関</div><div class="kpi-value" id="kpi-spike">-</div></div>
+    <div class="kpi"><div class="kpi-label">直近7日のリスク該当件数</div><div class="kpi-value" id="kpi-risk">-</div></div>
+    <div class="kpi"><div class="kpi-label">メール通知</div><div class="kpi-value kpi-small" id="kpi-mail">-</div></div>
+  </section>
+
+  <div id="errors" class="errors" hidden></div>
+
+  <section class="filters" aria-label="絞り込み">
+    <label>機関
+      <select id="f-inst"><option value="">すべての機関</option></select>
+    </label>
+    <label>期間
+      <select id="f-days">
+        <option value="7">直近7日</option>
+        <option value="30" selected>直近30日</option>
+        <option value="90">直近90日</option>
+      </select>
+    </label>
+    <label>レベル
+      <select id="f-level">
+        <option value="all">すべて</option>
+        <option value="low">低以上</option>
+        <option value="medium">中以上</option>
+        <option value="high">高のみ</option>
+      </select>
+    </label>
+  </section>
+
+  <div class="grid">
+    <section class="card chart-card">
+      <h2 id="chart-title">リスク該当件数の推移（日別）</h2>
+      <div id="chart" class="chart"></div>
+      <details class="table-view"><summary>表で見る</summary><div id="chart-table"></div></details>
+    </section>
+
+    <section class="card alerts-card">
+      <h2>アラート</h2>
+      <ul id="alerts" class="alerts"></ul>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>機関別の状況（直近7日）</h2>
+    <p class="hint">行を選ぶと、グラフと記事一覧がその機関に絞り込まれます。「急増」は直近3日のリスク該当件数が、過去28日の平常ペースの3倍以上になった機関です。</p>
+    <div class="table-wrap">
+      <table id="inst-table">
+        <thead><tr>
+          <th>県</th><th>機関</th><th>レベル</th><th class="num">記事・投稿</th><th class="num">リスク該当</th><th class="num">最高点</th><th>急増</th><th>最新</th><th>SNSを検索</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 id="items-title">記事・投稿</h2>
+    <div class="table-wrap scroll">
+      <table id="items-table">
+        <thead><tr><th>日時</th><th>機関</th><th>種別</th><th>内容</th><th>レベル</th><th>該当語</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p id="items-empty" class="muted" hidden>該当する記事・投稿はありません。</p>
+  </section>
+
+  <section class="card">
+    <h2>SNS・口コミを登録する</h2>
+    <p class="hint">X や掲示板などで見つけた投稿を登録すると、ニュースと同じ基準で採点されます。上の表の「SNSを検索」から各サービスの検索結果を開けます。</p>
+    <form id="manual-form" class="manual-form">
+      <label>機関<select name="institutionId" required></select></label>
+      <label>種別
+        <select name="channel">
+          <option>X</option><option>Yahoo!リアルタイム検索</option><option>掲示板</option><option>口コミサイト</option><option>Instagram</option><option>Facebook</option><option>その他</option>
+        </select>
+      </label>
+      <label>投稿日時<input type="datetime-local" name="postedAt"></label>
+      <label class="wide">URL<input type="url" name="url" placeholder="https://"></label>
+      <label class="wide">内容（投稿の本文や要約）<textarea name="text" rows="3" required></textarea></label>
+      <div class="wide form-foot">
+        <button type="submit">登録する</button>
+        <span id="manual-result" class="muted" role="status"></span>
+      </div>
+    </form>
+  </section>
+</main>
+<div id="tooltip" class="tooltip" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>
