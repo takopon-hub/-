@@ -23,10 +23,16 @@ for (const it of store.data.items) Object.assign(it, scoreItemText(`${it.title} 
 store.save();
 
 let collecting = null;
+let progress = null;
 async function runCollect() {
   if (collecting) return collecting;
+  progress = { done: 0, total: institutions.length };
   collecting = (async () => {
-    const { added, errors } = await collectNews({ institutions, dict, store, settings });
+    const onProgress = (p) => {
+      progress = { done: p.done, total: p.total };
+      console.log(`[収集] ${p.done}/${p.total} ${p.name}: ${p.error ? `失敗 - ${p.error}` : `新規 ${p.found}件`}`);
+    };
+    const { added, errors } = await collectNews({ institutions, dict, store, settings, onProgress });
     const alerts = buildAlerts({ newItems: added, institutions, store, settings });
     store.save();
     try {
@@ -72,6 +78,7 @@ async function handle(req, res) {
       lastCollect: store.data.lastCollect,
       lastErrors: store.data.lastErrors,
       collecting: !!collecting,
+      progress: collecting ? progress : null,
       emailEnabled: !!settings.notify.email?.enabled,
       demo: DEMO,
       totalItems: store.data.items.length,

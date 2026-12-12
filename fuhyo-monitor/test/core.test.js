@@ -158,3 +158,22 @@ test('誤検知マーク: 印を付けた項目は件数・急増・日別集計
   assert.strictEqual(s.spike.isSpike, false);
   assert.strictEqual(dailySeries(items, 3, now).reduce((n, r) => n + r.total, 0), 1);
 });
+
+test('収集: 機関ごとに進み具合を知らせ、通信エラーは日本語で説明する', async () => {
+  const { explainError } = require('../lib/collect');
+  const progress = [];
+  const fetchImpl = async () => {
+    const e = new TypeError('fetch failed');
+    e.cause = { code: 'ECONNREFUSED' };
+    throw e;
+  };
+  const { errors } = await collectNews({
+    institutions: testInstitutions, dict, store: tmpStore(), settings: loadSettings(), fetchImpl, sleepMs: 0,
+    onProgress: (p) => progress.push(p),
+  });
+  assert.deepStrictEqual(progress.map((p) => `${p.done}/${p.total}`), ['1/2', '2/2']);
+  assert.match(errors[0].message, /プロキシ/);
+  const t = new Error('timeout');
+  t.name = 'TimeoutError';
+  assert.match(explainError(t), /10秒/);
+});

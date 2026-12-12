@@ -45,7 +45,10 @@ async function loadSummary() {
   $('#demo-badge').hidden = !s.demo;
   $('#demo-note').hidden = !s.demo;
   $('#btn-collect').disabled = s.demo || s.collecting;
-  $('#btn-collect').textContent = s.collecting ? '収集中…' : '今すぐ収集';
+  $('#btn-collect').textContent = s.collecting
+    ? `収集中… ${s.progress ? `${s.progress.done}/${s.progress.total}` : ''}`
+    : '今すぐ収集';
+  if (s.collecting) watchCollect();
   $('#last-collect').textContent = s.lastCollect ? `最終収集 ${fmtTime(s.lastCollect)}` : 'まだ収集していません';
   $('#kpi-high').textContent = s.institutions.filter((i) => i.level === 'high').length;
   $('#kpi-spike').textContent = s.institutions.filter((i) => i.spike.isSpike).length;
@@ -89,6 +92,27 @@ async function loadSummary() {
         .join('')
     : '<li class="muted">アラートはまだありません。</li>';
   return s;
+}
+
+// 収集中は2秒ごとに状況を確かめ、終わったら全体を読み直す
+let watching = false;
+function watchCollect() {
+  if (watching) return;
+  watching = true;
+  const tick = async () => {
+    try {
+      const s = await api('/api/summary');
+      if (s.collecting) {
+        $('#btn-collect').textContent = `収集中… ${s.progress ? `${s.progress.done}/${s.progress.total}` : ''}`;
+        return setTimeout(tick, 2000);
+      }
+      watching = false;
+      refresh();
+    } catch {
+      setTimeout(tick, 5000);
+    }
+  };
+  setTimeout(tick, 2000);
 }
 
 async function loadItems() {
@@ -247,10 +271,6 @@ async function init() {
       alert(e.message);
     }
     await loadSummary();
-    const timer = setInterval(async () => {
-      const s = await loadSummary();
-      if (!s.collecting) { clearInterval(timer); refresh(); }
-    }, 3000);
   });
 
   $('#manual-form').addEventListener('submit', async (e) => {
