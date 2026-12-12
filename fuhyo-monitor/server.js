@@ -165,17 +165,30 @@ async function handle(req, res) {
 }
 
 if (require.main === module) {
-  http
-    .createServer((req, res) => handle(req, res).catch((e) => send(res, 500, { error: String(e.message || e) })))
-    .listen(settings.port, '127.0.0.1', () => {
-      console.log(`風評モニター: http://localhost:${settings.port}/ (${settings.collectIntervalHours}時間ごとに自動収集)`);
-    });
-  if (DEMO) {
-    console.log('[デモ] サンプルデータで表示しています。自動収集はしません');
-  } else {
+  // デモは本番と別のポートで動かし、両方を同時に起動しても取り違えないようにする
+  const port = DEMO ? settings.port + 1 : settings.port;
+  const server = http.createServer((req, res) => handle(req, res).catch((e) => send(res, 500, { error: String(e.message || e) })));
+  server.on('error', (e) => {
+    if (e.code === 'EADDRINUSE') {
+      console.error(`\n[起動できません] ポート ${port} はすでに使われています。`);
+      console.error(`風評モニターが別の画面ですでに起動している可能性があります。`);
+      console.error(`開いている黒い画面をすべて閉じてから、もう一度起動してください。\n`);
+    } else {
+      console.error('[起動できません]', e.message);
+    }
+    process.exit(1);
+  });
+  server.listen(port, '127.0.0.1', () => {
+    if (DEMO) {
+      console.log(`風評モニター(デモ): http://localhost:${port}/`);
+      console.log('[デモ] 架空のサンプルデータで表示しています。収集はしません');
+      return;
+    }
+    console.log(`風評モニター: http://localhost:${port}/ (${settings.collectIntervalHours}時間ごとに自動収集)`);
+    console.log('[収集] 開始します。20機関を順に取得するため1分ほどかかります');
     runCollect().catch((e) => console.error('[収集] 失敗:', e));
     setInterval(() => runCollect().catch((e) => console.error('[収集] 失敗:', e)), settings.collectIntervalHours * 3600000);
-  }
+  });
 }
 
 module.exports = { handle };

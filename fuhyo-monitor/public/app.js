@@ -43,6 +43,7 @@ function searchLinks(inst) {
 async function loadSummary() {
   const s = await api('/api/summary');
   $('#demo-badge').hidden = !s.demo;
+  $('#demo-note').hidden = !s.demo;
   $('#btn-collect').disabled = s.demo || s.collecting;
   $('#btn-collect').textContent = s.collecting ? '収集中…' : '今すぐ収集';
   $('#last-collect').textContent = s.lastCollect ? `最終収集 ${fmtTime(s.lastCollect)}` : 'まだ収集していません';
