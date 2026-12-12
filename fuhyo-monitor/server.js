@@ -49,7 +49,7 @@ async function runCollect() {
 }
 
 function send(res, status, body) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(body));
 }
 
@@ -81,6 +81,7 @@ async function handle(req, res) {
       progress: collecting ? progress : null,
       emailEnabled: !!settings.notify.email?.enabled,
       demo: DEMO,
+      version: require('./package.json').version,
       totalItems: store.data.items.length,
       excludedItems: store.data.items.filter((it) => it.excluded).length,
     });
@@ -165,7 +166,8 @@ async function handle(req, res) {
       res.writeHead(404);
       return res.end('not found');
     }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+    // 入れ替え後に古い画面が残らないよう、ブラウザに保存させない
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     return fs.createReadStream(file).pipe(res);
   }
   send(res, 404, { error: 'not found' });
@@ -191,7 +193,7 @@ if (require.main === module) {
       console.log('[デモ] 架空のサンプルデータで表示しています。収集はしません');
       return;
     }
-    console.log(`風評モニター: http://localhost:${port}/ (${settings.collectIntervalHours}時間ごとに自動収集)`);
+    console.log(`風評モニター 版${require('./package.json').version}: http://localhost:${port}/ (${settings.collectIntervalHours}時間ごとに自動収集)`);
     console.log('[収集] 開始します。20機関を順に取得するため1分ほどかかります');
     runCollect().catch((e) => console.error('[収集] 失敗:', e));
     setInterval(() => runCollect().catch((e) => console.error('[収集] 失敗:', e)), settings.collectIntervalHours * 3600000);

@@ -44,6 +44,7 @@ async function loadSummary() {
   const s = await api('/api/summary');
   $('#demo-badge').hidden = !s.demo;
   $('#demo-note').hidden = !s.demo;
+  if (s.version && s.version !== $('#version').textContent) $('#version').textContent = `${s.version}（画面が古い版です。Ctrl＋F5 で再読み込みしてください）`;
   $('#btn-collect').disabled = s.demo || s.collecting;
   $('#btn-collect').textContent = s.collecting
     ? `収集中… ${s.progress ? `${s.progress.done}/${s.progress.total}` : ''}`
