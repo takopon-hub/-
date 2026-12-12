@@ -11,9 +11,15 @@ function newsQueryUrl(inst, lookbackDays) {
   return `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=ja&gl=JP&ceid=JP:ja`;
 }
 
-function buildItem({ inst, raw, origin, channel, dict, now }) {
+// 採点。記事に名前が出る機関の数も数え、複数機関をまとめた記事は減点する
+function scoreItemText(text, dict, institutions) {
+  const institutionCount = institutions ? matchInstitutions(text, institutions).length : 0;
+  return scoreText(text, dict, { institutionCount });
+}
+
+function buildItem({ inst, raw, origin, channel, dict, now, institutions }) {
   const text = `${raw.title} ${raw.snippet || ''}`;
-  const { score, level, matches } = scoreText(text, dict);
+  const { score, level, matches, adjustments, neutralized } = scoreItemText(text, dict, institutions);
   return {
     id: Store.itemId(inst.id, raw.title || raw.snippet, raw.link),
     institutionId: inst.id,
@@ -28,6 +34,9 @@ function buildItem({ inst, raw, origin, channel, dict, now }) {
     score,
     level,
     matches,
+    adjustments,
+    neutralized,
+    excluded: false,
   };
 }
 
@@ -48,7 +57,7 @@ async function collectNews({ institutions, dict, store, settings, fetchImpl = fe
       for (const raw of parseRss(xml)) {
         const hits = matchInstitutions(`${raw.title} ${raw.snippet}`, institutions);
         if (!hits.some((h) => h.id === inst.id)) continue;
-        const item = buildItem({ inst, raw, origin: 'news', channel: 'ニュース', dict, now });
+        const item = buildItem({ inst, raw, origin: 'news', channel: 'ニュース', dict, now, institutions });
         if (store.add(item)) added.push(item);
       }
     } catch (e) {
@@ -61,4 +70,4 @@ async function collectNews({ institutions, dict, store, settings, fetchImpl = fe
   return { added, errors };
 }
 
-module.exports = { collectNews, buildItem, newsQueryUrl };
+module.exports = { collectNews, buildItem, scoreItemText, newsQueryUrl };

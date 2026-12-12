@@ -107,6 +107,10 @@ a { color: var(--accent); }
 .lv-none .dot { background: var(--st-none); }
 .spike { color: var(--st-critical); font-weight: 600; white-space: nowrap; }
 .terms { color: var(--text-secondary); font-size: 12px; }
+.adj { color: var(--text-secondary); font-size: 12px; display: block; }
+#items-table tr.excluded td { opacity: .5; }
+#items-table tr.excluded td:last-child { opacity: 1; }
+.row-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; white-space: nowrap; }
 .chan { font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
 .errors { background: #fdecec; color: #8a1f1f; border: 1px solid #f3b6b6; border-radius: 8px; padding: 8px 12px; margin-bottom: 14px; font-size: 13px; }
 .manual-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; }

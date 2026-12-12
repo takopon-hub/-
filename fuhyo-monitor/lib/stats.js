@@ -14,14 +14,19 @@ function dayKey(ms) {
 }
 
 function isRisk(item) {
-  return item.level && item.level !== 'none';
+  return !item.excluded && item.level && item.level !== 'none';
+}
+
+// 担当者が誤検知とした項目は集計から外す
+function active(items) {
+  return items.filter((it) => !it.excluded);
 }
 
 function dailySeries(items, days, now = Date.now()) {
   const keys = [];
   for (let i = days - 1; i >= 0; i--) keys.push(dayKey(now - i * DAY));
   const rows = new Map(keys.map((k) => [k, { date: k, total: 0, risk: 0, high: 0, maxScore: 0 }]));
-  for (const it of items) {
+  for (const it of active(items)) {
     const row = rows.get(dayKey(itemTime(it)));
     if (!row) continue;
     row.total++;
@@ -52,7 +57,7 @@ function detectSpike(items, spike, now = Date.now()) {
 function summarize(institutions, items, settings, now = Date.now()) {
   const weekAgo = now - 7 * DAY;
   return institutions.map((inst) => {
-    const mine = items.filter((it) => it.institutionId === inst.id);
+    const mine = active(items).filter((it) => it.institutionId === inst.id);
     const week = mine.filter((it) => itemTime(it) >= weekAgo);
     const spike = detectSpike(mine, settings.spike, now);
     let level = week.reduce((lv, it) => (LEVEL_RANK[it.level] > LEVEL_RANK[lv] ? it.level : lv), 'none');
@@ -74,4 +79,4 @@ function summarize(institutions, items, settings, now = Date.now()) {
   });
 }
 
-module.exports = { dailySeries, detectSpike, summarize, dayKey, itemTime, LEVEL_RANK, DAY };
+module.exports = { active, isRisk, dailySeries, detectSpike, summarize, dayKey, itemTime, LEVEL_RANK, DAY };

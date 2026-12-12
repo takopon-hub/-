@@ -16,6 +16,10 @@ const { loadInstitutions, loadKeywords, loadSettings } = require('../lib/config'
 const institutions = loadInstitutions();
 const dict = buildDictionary(loadKeywords());
 const xml = fs.readFileSync(path.join(__dirname, 'fixtures/google-news.xml'), 'utf8');
+const testInstitutions = [
+  { id: 'test-shinkin', name: 'テスト信用金庫', aliases: ['テスト信金'], exclude: [] },
+  { id: 'test2-shinkin', name: 'テスト第二信用金庫', aliases: [], exclude: [] },
+];
 const tmpStore = () => new Store(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'fuhyo-')), 'store.json'));
 
 test('設定: 20機関、IDと名称が重複しない', () => {
@@ -28,11 +32,11 @@ test('設定: 20機関、IDと名称が重複しない', () => {
 test('RSS: タイトル末尾の媒体名を外し、実体参照とCDATAを解く', () => {
   const items = parseRss(xml);
   assert.strictEqual(items.length, 3);
-  assert.strictEqual(items[0].title, '熊本信用金庫の元職員を着服の疑いで逮捕');
+  assert.strictEqual(items[0].title, 'テスト信用金庫の元職員を着服の疑いで逮捕');
   assert.strictEqual(items[0].source, '架空日報');
   assert.strictEqual(items[0].publishedAt, '2026-12-09T03:00:00.000Z');
   assert.ok(!items[0].snippet.includes('<'));
-  assert.strictEqual(items[1].title, '熊本第一信用金庫が創業セミナー & 相談会');
+  assert.strictEqual(items[1].title, 'テスト第二信用金庫が創業セミナー & 相談会');
 });
 
 test('照合: 名前が似た機関を取り違えない', () => {
@@ -77,22 +81,22 @@ test('収集: 本文に機関名がある記事だけを新規として保存し
   const store = tmpStore();
   const settings = loadSettings();
   const fetchImpl = async () => ({ ok: true, text: async () => xml });
-  const targets = institutions.filter((i) => ['kumamoto-shinkin', 'kumamoto-daiichi-shinkin'].includes(i.id));
+  const targets = testInstitutions;
   const { added, errors } = await collectNews({ institutions: targets, dict, store, settings, fetchImpl, sleepMs: 0 });
   assert.strictEqual(errors.length, 0);
-  assert.deepStrictEqual(added.map((a) => a.institutionId).sort(), ['kumamoto-daiichi-shinkin', 'kumamoto-shinkin']);
+  assert.deepStrictEqual(added.map((a) => a.institutionId).sort(), ['test-shinkin', 'test2-shinkin']);
   const again = await collectNews({ institutions: targets, dict, store, settings, fetchImpl, sleepMs: 0 });
   assert.strictEqual(again.added.length, 0, '同じ記事は二重に保存しない');
-  const alerts = buildAlerts({ newItems: added, institutions, store, settings, now: Date.parse('2026-12-10T00:00:00Z') });
+  const alerts = buildAlerts({ newItems: added, institutions: targets, store, settings, now: Date.parse('2026-12-10T00:00:00Z') });
   assert.strictEqual(alerts.filter((a) => a.kind === 'item').length, 1);
-  assert.match(alerts[0].message, /熊本信用金庫/);
+  assert.match(alerts[0].message, /テスト信用金庫/);
 });
 
 test('収集: 取得に失敗した機関はエラーとして記録し、他の機関は続ける', async () => {
   const store = tmpStore();
   let n = 0;
   const fetchImpl = async () => (n++ === 0 ? { ok: false, status: 503 } : { ok: true, text: async () => xml });
-  const targets = institutions.filter((i) => ['kumamoto-daiichi-shinkin', 'kumamoto-shinkin'].includes(i.id));
+  const targets = [testInstitutions[1], testInstitutions[0]];
   const { added, errors } = await collectNews({ institutions: targets, dict, store, settings: loadSettings(), fetchImpl, sleepMs: 0 });
   assert.strictEqual(errors.length, 1);
   assert.match(errors[0].message, /503/);
@@ -107,4 +111,50 @@ test('機関別サマリー: 急増した機関はレベルを中以上にする
   assert.strictEqual(s.spike.isSpike, true);
   assert.strictEqual(s.level, 'medium');
   assert.strictEqual(s.weekRisk, 3);
+});
+
+test('誤検知対策: 評価用の見出しがすべて期待どおりに判定される', () => {
+  const { cases } = require('./fixtures/headlines.json');
+  const wrong = cases.filter((c) => {
+    const lv = scoreText(c.text, dict).level;
+    const alarming = lv === 'medium' || lv === 'high';
+    return c.expect === 'risk' ? !alarming : alarming;
+  });
+  assert.deepStrictEqual(wrong.map((c) => c.text), []);
+});
+
+test('誤検知対策: 除外語と文脈の減点は理由を残す', () => {
+  const r = scoreText('〇〇信用金庫、本店にAEDを取り付け', dict);
+  assert.deepStrictEqual(r.neutralized, ['を取り付け']);
+  const r2 = scoreText('〇〇信用金庫の職員、特殊詐欺を未然に防ぎ感謝状', dict);
+  assert.strictEqual(r2.adjustments[0].rule, '被害防止への協力');
+  assert.strictEqual(r2.matches[0].weight, 3);
+  assert.strictEqual(r2.matches[0].applied, 0.3);
+});
+
+test('誤検知対策: 被害が出ている注意喚起は減点しない', () => {
+  const r = scoreText('〇〇信用金庫の偽サイトで被害が発生、注意を呼びかけ', dict);
+  assert.deepStrictEqual(r.adjustments, []);
+  assert.strictEqual(r.score, 4);
+});
+
+test('誤検知対策: 3機関以上が並ぶ記事は半分の点にする', () => {
+  const text = '熊本信用金庫、大分信用金庫、鹿児島信用金庫が合併を検討';
+  const { scoreItemText } = require('../lib/collect');
+  const r = scoreItemText(text, dict, institutions);
+  assert.strictEqual(r.adjustments[0].rule, '複数機関の記事');
+  assert.strictEqual(r.score, 1);
+  assert.strictEqual(scoreItemText('熊本信用金庫が合併を検討', dict, institutions).score, 2);
+});
+
+test('誤検知マーク: 印を付けた項目は件数・急増・日別集計に数えない', () => {
+  const now = Date.now();
+  const inst = institutions[0];
+  const items = [0.2, 0.5, 1].map((d, i) => ({
+    institutionId: inst.id, level: 'high', score: 10, excluded: i > 0, publishedAt: new Date(now - d * DAY).toISOString(),
+  }));
+  const s = summarize([inst], items, loadSettings(), now)[0];
+  assert.strictEqual(s.week, 1);
+  assert.strictEqual(s.spike.isSpike, false);
+  assert.strictEqual(dailySeries(items, 3, now).reduce((n, r) => n + r.total, 0), 1);
 });

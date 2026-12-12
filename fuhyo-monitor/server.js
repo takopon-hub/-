@@ -4,9 +4,9 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { ROOT, loadInstitutions, loadKeywords, loadSettings } = require('./lib/config');
-const { buildDictionary, scoreText } = require('./lib/score');
+const { buildDictionary } = require('./lib/score');
 const { Store } = require('./lib/store');
-const { collectNews, buildItem } = require('./lib/collect');
+const { collectNews, buildItem, scoreItemText } = require('./lib/collect');
 const { buildAlerts, sendEmail } = require('./lib/notify');
 const { summarize, dailySeries, itemTime, DAY } = require('./lib/stats');
 
@@ -19,7 +19,7 @@ if (DEMO) require('./lib/demo').writeDemoStore(storeFile, institutions, dict);
 const store = new Store(storeFile);
 
 // 辞書を編集したときに過去の記事にも反映させるため、起動時に採点し直す
-for (const it of store.data.items) Object.assign(it, scoreText(`${it.title} ${it.snippet}`, dict));
+for (const it of store.data.items) Object.assign(it, scoreItemText(`${it.title} ${it.snippet}`, dict, institutions));
 store.save();
 
 let collecting = null;
@@ -75,6 +75,7 @@ async function handle(req, res) {
       emailEnabled: !!settings.notify.email?.enabled,
       demo: DEMO,
       totalItems: store.data.items.length,
+      excludedItems: store.data.items.filter((it) => it.excluded).length,
     });
   }
   if (req.method === 'GET' && p === '/api/institutions') {
@@ -83,11 +84,13 @@ async function handle(req, res) {
   if (req.method === 'GET' && p === '/api/items') {
     const inst = url.searchParams.get('inst');
     const minLevel = url.searchParams.get('level') || 'all';
+    const showExcluded = url.searchParams.get('excluded') === 'show';
     const days = Number(url.searchParams.get('days') || 30);
     const since = Date.now() - days * DAY;
     const rank = { none: 0, low: 1, medium: 2, high: 3 };
     const items = store.data.items
       .filter((it) => (!inst || it.institutionId === inst) && itemTime(it) >= since)
+      .filter((it) => showExcluded || !it.excluded)
       .filter((it) => minLevel === 'all' || rank[it.level] >= rank[minLevel])
       .sort((a, b) => itemTime(b) - itemTime(a))
       .slice(0, 500);
@@ -118,12 +121,22 @@ async function handle(req, res) {
       channel: String(b.channel || 'SNS'),
       dict,
       now: new Date().toISOString(),
+      institutions,
     });
     if (!store.add(item)) return send(res, 409, { error: '同じ内容がすでに登録されています' });
     const alerts = buildAlerts({ newItems: [item], institutions, store, settings });
     store.save();
     sendEmail(alerts, settings).catch((e) => console.error('[通知] メール送信に失敗:', e.message));
     return send(res, 201, item);
+  }
+  if (req.method === 'PATCH' && p.startsWith('/api/items/')) {
+    const it = store.data.items.find((x) => x.id === p.split('/').pop());
+    if (!it) return send(res, 404, { error: '見つかりません' });
+    const b = await readBody(req);
+    it.excluded = !!b.excluded;
+    it.excludedAt = it.excluded ? new Date().toISOString() : null;
+    store.save();
+    return send(res, 200, it);
   }
   if (req.method === 'DELETE' && p.startsWith('/api/items/')) {
     const id = p.split('/').pop();

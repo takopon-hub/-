@@ -1,7 +1,7 @@
 'use strict';
 
 const LEVEL_JA = { high: '高', medium: '中', low: '低', none: 'なし' };
-const state = { inst: '', days: 30, level: 'all', institutions: [] };
+const state = { inst: '', days: 30, level: 'all', excluded: 'hide', institutions: [] };
 const $ = (s) => document.querySelector(s);
 
 function esc(s) {
@@ -91,7 +91,7 @@ async function loadSummary() {
 }
 
 async function loadItems() {
-  const q = new URLSearchParams({ days: state.days, level: state.level });
+  const q = new URLSearchParams({ days: state.days, level: state.level, excluded: state.excluded });
   if (state.inst) q.set('inst', state.inst);
   const items = await api(`/api/items?${q}`);
   $('#items-title').textContent = `記事・投稿（${state.inst ? instName(state.inst) : 'すべての機関'}、${items.length}件）`;
@@ -100,15 +100,24 @@ async function loadItems() {
     .map((it) => {
       const url = safeUrl(it.url);
       const title = url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a>` : esc(it.title);
-      const terms = it.matches.map((m) => `${esc(m.term)}(${m.weight})`).join('、');
-      return `<tr>
+      const terms = it.matches
+        .map((m) => (m.applied !== undefined && m.applied !== m.weight ? `${esc(m.term)}(${m.weight}→${m.applied})` : `${esc(m.term)}(${m.weight})`))
+        .join('、');
+      const adj = (it.adjustments || []).map((a) => `減点: ${esc(a.rule)}「${esc(a.word)}」×${a.factor}`);
+      const neu = (it.neutralized || []).length ? [`除外語: ${it.neutralized.map(esc).join('、')}`] : [];
+      const notes = [...adj, ...neu].map((s) => `<span class="adj">${s}</span>`).join('');
+      const actions = [
+        it.excluded ? `<button class="link" data-exclude="0" data-id="${esc(it.id)}">戻す</button>` : `<button class="link" data-exclude="1" data-id="${esc(it.id)}">誤検知</button>`,
+        it.origin === 'manual' ? `<button class="link" data-del="${esc(it.id)}">削除</button>` : '',
+      ].join('');
+      return `<tr class="${it.excluded ? 'excluded' : ''}">
         <td class="nowrap muted">${fmtTime(it.publishedAt || it.collectedAt)}</td>
         <td class="nowrap">${esc(instName(it.institutionId))}</td>
         <td class="chan">${esc(it.channel)}${it.source ? `<br>${esc(it.source)}` : ''}</td>
         <td>${title}${it.snippet ? `<div class="terms">${esc(it.snippet.slice(0, 160))}</div>` : ''}</td>
-        <td>${badge(it.level)}<div class="terms">${it.score}点</div></td>
-        <td class="terms">${terms || '-'}</td>
-        <td>${it.origin === 'manual' ? `<button class="link" data-del="${esc(it.id)}">削除</button>` : ''}</td>
+        <td>${it.excluded ? '<span class="muted">誤検知</span>' : badge(it.level)}<div class="terms">${it.score}点</div></td>
+        <td class="terms">${terms || '-'}${notes}</td>
+        <td><div class="row-actions">${actions}</div></td>
       </tr>`;
     })
     .join('');
@@ -203,6 +212,7 @@ async function init() {
   $('#f-inst').addEventListener('change', (e) => { state.inst = e.target.value; refresh(); });
   $('#f-days').addEventListener('change', (e) => { state.days = Number(e.target.value); refresh(); });
   $('#f-level').addEventListener('change', (e) => { state.level = e.target.value; loadItems(); });
+  $('#f-excluded').addEventListener('change', (e) => { state.excluded = e.target.value; loadItems(); });
 
   $('#inst-table tbody').addEventListener('click', (e) => {
     if (e.target.closest('a')) return;
@@ -214,6 +224,15 @@ async function init() {
   });
 
   $('#items-table tbody').addEventListener('click', async (e) => {
+    const ex = e.target.dataset?.exclude;
+    if (ex !== undefined) {
+      await api(`/api/items/${encodeURIComponent(e.target.dataset.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ excluded: ex === '1' }),
+      });
+      return refresh();
+    }
     const id = e.target.dataset?.del;
     if (!id || !confirm('この登録を削除しますか？')) return;
     await api(`/api/items/${encodeURIComponent(id)}`, { method: 'DELETE' });

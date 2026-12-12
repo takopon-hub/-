@@ -14,6 +14,9 @@ const TEMPLATES = [
   { t: '{name}って危ないらしいって聞いたけど本当?', ch: 'X' },
   { t: '{name}の窓口に行列ができてた。何かあった?', ch: 'X' },
   { t: '{name}がつぶれるって噂が回ってるけどデマだよね', ch: '掲示板' },
+  { t: '{name}の職員、特殊詐欺を未然に防ぎ警察署から感謝状', ch: 'ニュース' },
+  { t: '{name}を名乗る不審なメールにご注意 フィッシング詐欺に注意喚起', ch: 'ニュース' },
+  { t: '{name}が本店にAEDを取り付け', ch: 'ニュース' },
 ];
 
 function rng(seed) {
@@ -28,7 +31,7 @@ function writeDemoStore(file, institutions, dict, now = Date.now()) {
   for (const inst of institutions) {
     const n = 4 + Math.floor(rand() * 8);
     for (let i = 0; i < n; i++) {
-      const tpl = rand() < 0.7 ? TEMPLATES[Math.floor(rand() * 3)] : TEMPLATES[3 + Math.floor(rand() * 6)];
+      const tpl = rand() < 0.7 ? TEMPLATES[Math.floor(rand() * 3)] : TEMPLATES[3 + Math.floor(rand() * 9)];
       const at = new Date(now - Math.floor(rand() * 60) * DAY - Math.floor(rand() * DAY)).toISOString();
       items.push({ inst, tpl, at });
     }
@@ -47,7 +50,7 @@ function writeDemoStore(file, institutions, dict, now = Date.now()) {
       snippet: '',
       publishedAt: at,
     };
-    const item = buildItem({ inst, raw, origin: tpl.ch === 'ニュース' ? 'news' : 'manual', channel: tpl.ch, dict, now: at });
+    const item = buildItem({ inst, raw, origin: tpl.ch === 'ニュース' ? 'news' : 'manual', channel: tpl.ch, dict, now: at, institutions });
     item.id = `demo-item-${idx}`;
     out.push(item);
   });

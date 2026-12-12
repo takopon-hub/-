@@ -48,6 +48,12 @@
         <option value="high">高のみ</option>
       </select>
     </label>
+    <label>誤検知とした項目
+      <select id="f-excluded">
+        <option value="hide">表示しない</option>
+        <option value="show">表示する</option>
+      </select>
+    </label>
   </section>
 
   <div class="grid">
@@ -78,6 +84,7 @@
 
   <section class="card">
     <h2 id="items-title">記事・投稿</h2>
+    <p class="hint">判定が明らかに違う記事は「誤検知」を押すと、件数・急増・グラフの集計から外れます（「戻す」で元に戻せます）。点数の横の「減点」は、注意喚起や訓練などの文脈で自動的に点を下げた理由です。</p>
     <div class="table-wrap scroll">
       <table id="items-table">
         <thead><tr><th>日時</th><th>機関</th><th>種別</th><th>内容</th><th>レベル</th><th>該当語</th><th></th></tr></thead>
