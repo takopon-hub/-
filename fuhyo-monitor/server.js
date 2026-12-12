@@ -3,7 +3,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { ROOT, loadInstitutions, loadKeywords, loadSettings } = require('./lib/config');
+const { ROOT, dataDir, storeFile: realStoreFile, loadInstitutions, loadKeywords, loadSettings } = require('./lib/config');
 const { buildDictionary } = require('./lib/score');
 const { Store } = require('./lib/store');
 const { collectNews, buildItem, scoreItemText } = require('./lib/collect');
@@ -14,7 +14,7 @@ const settings = loadSettings();
 const institutions = loadInstitutions();
 const dict = buildDictionary(loadKeywords());
 const DEMO = process.argv.includes('--demo');
-const storeFile = path.join(ROOT, 'data', DEMO ? 'demo-store.json' : 'store.json');
+const storeFile = DEMO ? path.join(ROOT, 'data', 'demo-store.json') : realStoreFile();
 if (DEMO) require('./lib/demo').writeDemoStore(storeFile, institutions, dict);
 const store = new Store(storeFile);
 
@@ -67,9 +67,20 @@ function readBody(req) {
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 
+// 他のWebサイトから勝手に操作されないよう、自分のPCのブラウザからの要求だけを受け付ける
+function isTrusted(req) {
+  const host = String(req.headers.host || '').replace(/:\d+$/, '');
+  if (!['localhost', '127.0.0.1'].includes(host)) return false;
+  if (req.method === 'GET' || req.method === 'HEAD') return true;
+  return String(req.headers['content-type'] || '').startsWith('application/json');
+}
+
+let server = null;
+
 async function handle(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const p = url.pathname;
+  if (!isTrusted(req)) return send(res, 403, { error: 'forbidden' });
 
   if (req.method === 'GET' && p === '/api/summary') {
     return send(res, 200, {
@@ -154,6 +165,12 @@ async function handle(req, res) {
     store.save();
     return send(res, 200, { ok: true });
   }
+  if (req.method === 'POST' && p === '/api/shutdown') {
+    send(res, 200, { ok: true });
+    console.log('[終了] 画面の「終了」ボタンで終了しました');
+    setTimeout(() => process.exit(0), 300);
+    return;
+  }
   if (req.method === 'POST' && p === '/api/collect') {
     if (DEMO) return send(res, 400, { error: 'デモでは収集しません' });
     runCollect().catch((e) => console.error('[収集] 失敗:', e));
@@ -176,7 +193,7 @@ async function handle(req, res) {
 if (require.main === module) {
   // デモは本番と別のポートで動かし、両方を同時に起動しても取り違えないようにする
   const port = DEMO ? settings.port + 1 : settings.port;
-  const server = http.createServer((req, res) => handle(req, res).catch((e) => send(res, 500, { error: String(e.message || e) })));
+  server = http.createServer((req, res) => handle(req, res).catch((e) => send(res, 500, { error: String(e.message || e) })));
   server.on('error', (e) => {
     if (e.code === 'EADDRINUSE') {
       console.error(`\n[起動できません] ポート ${port} はすでに使われています。`);
@@ -194,6 +211,7 @@ if (require.main === module) {
       return;
     }
     console.log(`風評モニター 版${require('./package.json').version}: http://localhost:${port}/ (${settings.collectIntervalHours}時間ごとに自動収集)`);
+    console.log(`[データ] ${dataDir()}`);
     console.log('[収集] 開始します。20機関を順に取得するため1分ほどかかります');
     runCollect().catch((e) => console.error('[収集] 失敗:', e));
     setInterval(() => runCollect().catch((e) => console.error('[収集] 失敗:', e)), settings.collectIntervalHours * 3600000);

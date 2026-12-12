@@ -18,7 +18,9 @@ function fmtTime(iso) {
 function badge(level) {
   return `<span class="badge lv-${level}"><span class="dot" aria-hidden="true"></span>${LEVEL_JA[level]}</span>`;
 }
-async function api(path, opts) {
+async function api(path, opts = {}) {
+  // 書き込みの要求には必ず JSON の種類を付ける(サーバーはそれ以外を受け付けない)
+  if (opts.method && opts.method !== 'GET') opts.headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
   const res = await fetch(path, opts);
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
@@ -263,6 +265,14 @@ async function init() {
     if (!id || !confirm('この登録を削除しますか？')) return;
     await api(`/api/items/${encodeURIComponent(id)}`, { method: 'DELETE' });
     refresh();
+  });
+
+  $('#btn-quit').addEventListener('click', async () => {
+    if (!confirm('風評モニターを終了しますか？\n終了すると自動収集も止まります。')) return;
+    await api('/api/shutdown', { method: 'POST' }).catch(() => {});
+    document.body.innerHTML = `<div class="card quit-message"><h2>終了しました</h2>
+      <p>このタブは閉じてかまいません。</p>
+      <p>もう一度使うときは、デスクトップの「風評モニター」をダブルクリックしてください。</p></div>`;
   });
 
   $('#btn-collect').addEventListener('click', async () => {
