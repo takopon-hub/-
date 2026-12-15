@@ -198,8 +198,14 @@ async function login(page, pass) {
   assert.match(await vw.locator('table[aria-label="相談先別の件数"]').innerText(), /肥後銀行[\s\S]*?2\s+2/);
   assert.equal(await vw.locator('button:has-text("CSV"), button:has-text("明細")').count(), 0);
   await shot(vw, '07d-summary-viewer');
-  await op.click('nav.tabs a:has-text("集計")');
+  // 操作者は「管理」タブの中で 管理 / 集計 を切り替える
+  assert.equal(await op.locator('nav.tabs a', { hasText: '集計' }).count(), 0, '操作者の下のタブに集計は単独で出ない');
+  assert.deepEqual(await op.locator('nav.tabs a').allInnerTexts(), ['受付', 'ボード', '相談者', '管理'], 'タブの並び');
+  assert.deepEqual(await vw.locator('nav.tabs a').allInnerTexts(), ['ボード', '相談者', '集計'], '閲覧者のタブの並び');
+  await op.click('nav.tabs a:has-text("管理")');
+  await op.click('nav.seg a:has-text("集計")');
   await op.waitForSelector('button:has-text("明細")');
+  assert.match(await op.locator('nav.tabs a.on').innerText(), /管理/, '集計を開いても管理タブが選択状態');
   const [dl] = await Promise.all([op.waitForEvent('download'), op.click('button:has-text("明細")')]);
   const csv = require('node:fs').readFileSync(await dl.path(), 'utf8');
   assert.ok(csv.startsWith('\ufeff受付番号,相談先'), 'BOM 付き CSV(Excel で文字化けしない)');

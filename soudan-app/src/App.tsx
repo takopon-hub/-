@@ -35,14 +35,15 @@ function Main() {
   const route = useRoute();
   const op = role === 'operator';
   const [page, arg] = route;
-  const tab = page === 'register' ? 'register' : page === 'visitors' || page === 'visitor' ? 'visitors' : page === 'admin' ? 'admin' : page === 'summary' ? 'summary' : 'board';
+  const tab = page === 'register' ? 'register' : page === 'visitors' || page === 'visitor' ? 'visitors' : page === 'admin' || page === 'summary' ? 'admin' : 'board';
 
+  // 左から 受付・ボード・相談者・管理。管理タブの中で「管理」と「集計」を切り替える。
+  // 閲覧者は管理(設定)を使えないので、右端のタブは「集計」だけになる。
   const tabs: Array<[string, string, string]> = [
-    ['board', '', 'ボード'],
     ...(op ? [['register', 'register', '受付'] as [string, string, string]] : []),
+    ['board', '', 'ボード'],
     ['visitors', 'visitors', '相談者'],
-    ['summary', 'summary', '集計'],
-    ...(op ? [['admin', 'admin', '管理'] as [string, string, string]] : []),
+    op ? ['admin', 'admin', '管理'] : ['admin', 'summary', '集計'],
   ];
 
   return (
@@ -64,8 +65,8 @@ function Main() {
           : page === 'visitor' && arg ? <VisitorScreen id={arg} />
           : page === 'visitors' ? <Visitors initial={arg === 'idle' ? 'idle' : undefined} key={arg ?? ''} />
           : page === 'register' && op ? <Register />
-          : page === 'admin' && op ? <Admin />
-          : page === 'summary' ? <Summary />
+          : page === 'admin' && op ? <><AdminSwitch now="admin" /><Admin /></>
+          : page === 'summary' ? <>{op && <AdminSwitch now="summary" />}<Summary /></>
           : <Board />}
       </main>
       <nav className="tabs" aria-label="メニュー">
@@ -77,5 +78,15 @@ function Main() {
         {toasts.map((t) => <div key={t.id} className={`toast ${t.kind}`}>{t.text}</div>)}
       </div>
     </>
+  );
+}
+
+/** 管理タブの中の切り替え(管理 / 集計) */
+function AdminSwitch({ now }: { now: 'admin' | 'summary' }) {
+  return (
+    <nav className="seg" aria-label="管理メニュー">
+      <a href="#/admin" className={now === 'admin' ? 'on' : ''} aria-current={now === 'admin' ? 'page' : undefined}>管理</a>
+      <a href="#/summary" className={now === 'summary' ? 'on' : ''} aria-current={now === 'summary' ? 'page' : undefined}>集計</a>
+    </nav>
   );
 }

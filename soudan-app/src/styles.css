@@ -260,3 +260,33 @@ textarea:focus-visible { outline: 3px solid #f5a623; outline-offset: 2px; }
 .topic-edit.off { opacity: .6; }
 .sum-table td:first-child { min-width: 8.5em; }
 .sum-table tr.zero td { color: var(--sub); }
+
+/* ---- 管理タブの中の切り替え(管理 / 集計) */
+.seg { display: flex; gap: 0; margin: 4px 0 10px; border: 1px solid var(--primary); border-radius: 10px; overflow: hidden; }
+.seg a { flex: 1; text-align: center; padding: 10px 4px; min-height: 44px; font-weight: 700; color: var(--primary); background: var(--card); }
+.seg a + a { border-left: 1px solid var(--primary); }
+.seg a.on { background: var(--primary); color: var(--primary-text); }
+
+/* ---- ボードのカードをコンパクトに(待ち人数を見出しの右に並べる) */
+.grid { gap: 8px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.desk { padding: 6px 10px 6px 8px; }
+.desk header { gap: 4px; }
+.desk h3 { font-size: 16px; line-height: 1.25; }
+.star { font-size: 20px; padding: 4px; min-width: 36px; min-height: 36px; margin: -4px 0 -4px -6px; }
+.desk .count { margin: 0 0 0 auto; gap: 3px; flex: none; cursor: pointer; }
+.desk .count b { font-size: 26px; }
+.desk .count b.nz { padding: 0 6px; border-radius: 8px; }
+.desk .count span { font-size: 13px; }
+.desk-meta { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 13px; }
+.desk-meta em { font-style: normal; font-weight: 700; }
+.desk-meta .away-note { margin: 0; }
+.desk.lv5 .desk-meta, .desk.lv5 .desk-meta .away-note { color: #fff; }
+.desk .serving { margin: 2px 0 0; }
+.desk .serving li { padding: 1px 0; font-size: 14px; gap: 6px; }
+.desk .elapsed { padding: 0 8px; font-size: 12px; }
+.desk .elapsed b { font-size: 18px; }
+.desk .chips { margin: 3px 0 0; gap: 3px; }
+.desk .chips li { padding: 0 6px; font-size: 12px; }
+.desk .record { margin: 2px 0 0; font-size: 12px; }
+.desk .record summary { padding: 2px 0; }
+.group-title { font-size: 15px; margin: 12px 0 6px; padding: 4px 10px; }

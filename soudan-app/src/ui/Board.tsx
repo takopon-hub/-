@@ -95,26 +95,30 @@ function DeskCard({ s, nowMs, mine, onStar }: { s: DeskState; nowMs: number; min
       <header>
         <button className="star" aria-pressed={mine} aria-label={`${s.desk.name}を先頭に固定`} onClick={onStar}>{mine ? '★' : '☆'}</button>
         <h3 onClick={() => go(`desk/${s.desk.id}`)}>{s.desk.name}</h3>
-        <CategoryTag category={s.desk.category} />
+        {mine && <CategoryTag category={s.desk.category} />}
         {!s.desk.active && <Badge kind="off">休止中</Badge>}
+        <div className="count" onClick={() => go(`desk/${s.desk.id}`)}>
+          <b className={n > 0 ? 'nz' : ''}>{n}</b><span>人待ち</span>
+        </div>
       </header>
       <div className="desk-body" onClick={() => go(`desk/${s.desk.id}`)}>
-        <div className="count">
-          <b className={n > 0 ? 'nz' : ''}>{n}</b><span>人待ち</span>
+        <p className="desk-meta">
           <em>{n === 0 && s.serving.length < s.desk.booths ? 'すぐご案内' : `目安 ${waitLabel(s.newArrivalWait)}`}</em>
-        </div>
-        {s.away.length > 0 && <p className="away-note">離席中 {s.away.length}人</p>}
-        <ul className="serving">
-          {s.serving.map((t) => {
-            const v = vname(t.visitorId);
-            return (
-              <li key={t.id}>
-                <Badge kind="serve">相談中</Badge> <span className="who">{noLabel(v)}</span>
-                <Elapsed startedAt={t.startedAt} nowMs={nowMs} />
-              </li>
-            );
-          })}
-        </ul>
+          {s.away.length > 0 && <span className="away-note">離席中 {s.away.length}人</span>}
+        </p>
+        {s.serving.length > 0 && (
+          <ul className="serving">
+            {s.serving.map((t) => {
+              const v = vname(t.visitorId);
+              return (
+                <li key={t.id}>
+                  <Badge kind="serve">相談中</Badge> <span className="who">{noLabel(v)}</span>
+                  <Elapsed startedAt={t.startedAt} nowMs={nowMs} />
+                </li>
+              );
+            })}
+          </ul>
+        )}
         {n > 0 && (
           <ol className="chips">
             {s.waiting.slice(0, 6).map((w) => {
