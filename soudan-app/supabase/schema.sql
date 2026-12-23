@@ -608,7 +608,7 @@ select * from (values
   ('建築士事務所協会①', 'private', 110), ('建築士事務所協会②', 'private', 120), ('賃貸住宅経営者協会', 'private', 130),
   ('肥後銀行', 'finance', 210), ('熊本銀行', 'finance', 220),
   ('天草信用金庫', 'finance', 230), ('熊本中央信用金庫', 'finance', 240), ('熊本第一信用金庫', 'finance', 250), ('熊本信用金庫', 'finance', 260),
-  ('熊本県信用組合', 'finance', 270), ('JA八代', 'finance', 280), ('JA宇城', 'finance', 285), ('九州労働金庫', 'finance', 290), ('住宅金融支援機構', 'finance', 300)
+  ('熊本県信用組合', 'finance', 270), ('JAやつしろ', 'finance', 280), ('JAうき', 'finance', 285), ('九州労働金庫', 'finance', 290), ('住宅金融支援機構', 'finance', 300)
 ) as v(name, category, sort)
 where not exists (select 1 from app.desk);
 

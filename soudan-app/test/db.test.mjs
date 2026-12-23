@@ -58,7 +58,7 @@ test('相談先は区分つきで、公的→民間→金融の順。弁護士�
     ['熊本弁護士会①', '熊本弁護士会②', '九州財務局', '建築士事務所協会①', '建築士事務所協会②', '賃貸住宅経営者協会']);
   assert.deepEqual([...new Set(d.map((x) => x.category))], ['public', 'private', 'finance']);
   assert.deepEqual(d.map((x) => x.name).slice(6), ['肥後銀行', '熊本銀行', '天草信用金庫', '熊本中央信用金庫', '熊本第一信用金庫',
-    '熊本信用金庫', '熊本県信用組合', 'JA八代', 'JA宇城', '九州労働金庫', '住宅金融支援機構']);
+    '熊本信用金庫', '熊本県信用組合', 'JAやつしろ', 'JAうき', '九州労働金庫', '住宅金融支援機構']);
   assert.ok(d.every((x) => x.booths === 1));
 });
 
@@ -193,7 +193,7 @@ test('帰宅: 相談中は不可、待機中の札は自動で取り消され、
 });
 
 test('操作を戻す: 終了→相談中。別の人が相談中なら戻せない', { skip }, async () => {
-  const d = await deskId('JA八代');
+  const d = await deskId('JAやつしろ');
   const [a, b] = [await reg('F1', d), await reg('F2', d)];
   await rpc('start_ticket', [OP, a.t, null]);
   await rpc('finish_ticket', [OP, a.t]);
