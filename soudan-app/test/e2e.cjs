@@ -72,7 +72,7 @@ async function login(page, pass) {
   const groups = await op.locator('h2.group-title').allInnerTexts();
   assert.deepEqual(groups, ['公的機関等', '民間協会', '金融機関']);
   const names = await op.locator('article.desk h3').allInnerTexts();
-  assert.deepEqual(names.slice(0, 6), ['熊本弁護士会①', '熊本弁護士会②', '八代市', '建築士事務所協会①', '建築士事務所協会②', '賃貸住宅経営者協会']);
+  assert.deepEqual(names.slice(0, 6), ['熊本弁護士会①', '熊本弁護士会②', '九州財務局', '建築士事務所協会①', '建築士事務所協会②', '賃貸住宅経営者協会']);
   const cls = (n) => op.locator(`article.desk:has(h3:text-is("${n}"))`).getAttribute('class');
   assert.match(await cls('熊本弁護士会①'), /\blv1\b/, '1人待ちは薄黄');
   assert.match(await cls('熊本弁護士会②'), /\blv0\b/, '待ちなしは色なし');

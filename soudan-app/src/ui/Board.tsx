@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useStore, storage } from '../lib/store';
-import { readyDesks, waitLabel, waitLevel, type DeskState } from '../lib/queue';
+import { boardDesks, readyDesks, waitLabel, waitLevel, type DeskState } from '../lib/queue';
 import { CATEGORY_LABEL, hhmm, minutesBetween, noLabel } from '../lib/format';
 import { GuideCard } from './Guide';
 import { consultMap, topicNames } from '../lib/consult';
@@ -9,7 +9,8 @@ import { Badge, CATEGORIES, CategoryTag, Elapsed, go } from './common';
 const MY_KEY = 'soudan.myDesk';
 
 export function Board() {
-  const { deskStates, views, nowMs } = useStore();
+  const { deskStates: all, views, nowMs } = useStore();
+  const deskStates = boardDesks(all);
   const [mine, setMine] = useState<number | null>(() => {
     const v = Number(storage.get(MY_KEY));
     return Number.isFinite(v) && v > 0 ? v : null;

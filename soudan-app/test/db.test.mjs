@@ -49,14 +49,16 @@ test('schema.sql は再実行できる(関数の定義が重複しない)', { sk
   await db.query(schema);
   const n = (await db.query(`select count(*)::int n from pg_proc where pronamespace = 'public'::regnamespace and proname = 'snapshot'`)).rows[0].n;
   assert.equal(n, 1);
-  assert.ok((await snap()).desks.length === 16, '再実行で相談先が増えない');
+  assert.ok((await snap()).desks.length === 17, '再実行で相談先が増えない');
 });
 
 test('相談先は区分つきで、公的→民間→金融の順。弁護士会・建築士事務所協会は①②に分かれる', { skip }, async () => {
   const d = (await snap()).desks;
   assert.deepEqual(d.map((x) => x.name).slice(0, 6),
-    ['熊本弁護士会①', '熊本弁護士会②', '八代市', '建築士事務所協会①', '建築士事務所協会②', '賃貸住宅経営者協会']);
+    ['熊本弁護士会①', '熊本弁護士会②', '九州財務局', '建築士事務所協会①', '建築士事務所協会②', '賃貸住宅経営者協会']);
   assert.deepEqual([...new Set(d.map((x) => x.category))], ['public', 'private', 'finance']);
+  assert.deepEqual(d.map((x) => x.name).slice(6), ['肥後銀行', '熊本銀行', '天草信用金庫', '熊本中央信用金庫', '熊本第一信用金庫',
+    '熊本信用金庫', '熊本県信用組合', 'JA八代', 'JA宇城', '九州労働金庫', '住宅金融支援機構']);
   assert.ok(d.every((x) => x.booths === 1));
 });
 
@@ -154,7 +156,7 @@ test('付け替え: 新しい行列の最後尾に入り、元の札は付け替
 });
 
 test('相談先ごとに1人ずつ。同時に開始しても1ブースで2人が相談中にならない', { skip }, async () => {
-  const d = await deskId('八代市');
+  const d = await deskId('九州財務局');
   const [x, y] = [await reg('Y1', d), await reg('Y2', d)];
   const other = new pg.Client({ connectionString: url });
   await other.connect();
@@ -312,7 +314,7 @@ test('全削除: 確認文字が必要。相談者・待ち札・ログが消え
   for (const t of ['visitor', 'ticket', 'consult', 'op_log']) {
     assert.equal((await db.query(`select count(*)::int n from app.${t}`)).rows[0].n, 0);
   }
-  assert.ok((await db.query('select count(*)::int n from app.desk')).rows[0].n >= 16);
+  assert.ok((await db.query('select count(*)::int n from app.desk')).rows[0].n >= 17);
   assert.ok((await db.query('select count(*)::int n from app.topic')).rows[0].n >= 12, '相談分類の設定は残る');
   assert.equal((await snap()).role, 'operator');                          // パスコードは残る
   await rpc('purge_all', [OP, '全データを削除', true]);

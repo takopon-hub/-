@@ -1,5 +1,5 @@
 :root {
-  --bg: #f4f6f9; --card: #fff; --text: #1b2430; --sub: #566275; --line: #d9dfe8;
+  --bg: #f4f6f9; --card: #fff; --text: #1b2430; --sub: #566275; --line: #d9dfe8; --tab-line: #8b97a8;
   --primary: #1d4f91; --primary-text: #fff;
   --wait: #8a5a00; --wait-bg: #fff1cf; --serve: #0b6b3a; --serve-bg: #d9f3e4;
   --done: #3b4a5f; --done-bg: #e4e9f0; --warn: #9a3412; --warn-bg: #ffe4d6;
@@ -9,7 +9,7 @@
   --over: #c62828;
 }
 :root[data-theme="dark"] {
-    --bg: #11161d; --card: #1a222d; --text: #e8edf4; --sub: #9aa7b8; --line: #2c3746;
+    --bg: #11161d; --card: #1a222d; --text: #e8edf4; --sub: #9aa7b8; --line: #2c3746; --tab-line: #5f6f85;
     --primary: #6aa5f0; --primary-text: #0b1a2e;
     --wait: #ffd37a; --wait-bg: #4a3a12; --serve: #7be0a6; --serve-bg: #123a27;
     --done: #b9c6d8; --done-bg: #2a3544; --warn: #ffb48a; --warn-bg: #4a2a18;
@@ -22,7 +22,7 @@
 :root[data-theme="light"] { color-scheme: light; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #11161d; --card: #1a222d; --text: #e8edf4; --sub: #9aa7b8; --line: #2c3746;
+    --bg: #11161d; --card: #1a222d; --text: #e8edf4; --sub: #9aa7b8; --line: #2c3746; --tab-line: #5f6f85;
     --primary: #6aa5f0; --primary-text: #0b1a2e;
     --wait: #ffd37a; --wait-bg: #4a3a12; --serve: #7be0a6; --serve-bg: #123a27;
     --done: #b9c6d8; --done-bg: #2a3544; --warn: #ffb48a; --warn-bg: #4a2a18;
@@ -290,3 +290,9 @@ textarea:focus-visible { outline: 3px solid #f5a623; outline-offset: 2px; }
 .desk .record { margin: 2px 0 0; font-size: 12px; }
 .desk .record summary { padding: 2px 0; }
 .group-title { font-size: 15px; margin: 12px 0 6px; padding: 4px 10px; }
+
+/* ---- 下のタブ: 1つずつ枠で区切り、選択中は塗りつぶす */
+.tabs { gap: 6px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border-top: 2px solid var(--primary); }
+.tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 4px 2px; min-height: 52px; font-size: 14px; line-height: 1.3; color: var(--text); background: var(--bg); border: 1.5px solid var(--tab-line); border-radius: 10px; }
+.tabs a.on { background: var(--primary); border-color: var(--primary); color: var(--primary-text); box-shadow: none; }
+.tabs svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

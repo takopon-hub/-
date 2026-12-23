@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allDeskStates, readyDesks, avgMinutes, deskState, isOvertime, roundWait, visitorViews, waitLabel, waitLevel } from './queue';
+import { allDeskStates, boardDesks, readyDesks, avgMinutes, deskState, isOvertime, roundWait, visitorViews, waitLabel, waitLevel } from './queue';
 import type { Desk, Ticket, Visitor } from './types';
 
 const T0 = Date.parse('2026-12-05T10:00:00Z');
@@ -147,6 +147,16 @@ describe('readyDesks(ご案内待ち)', () => {
       tk({ deskId: 2, status: 'waiting' }),
     ], T0 + 5 * 60000);
     expect(readyDesks(states).map((s) => s.desk.id)).toEqual([1]);
+  });
+});
+
+describe('boardDesks(ボードに出す相談先)', () => {
+  it('休止中で誰も並んでいない相談先は出さず、待ちや実績があれば残す', () => {
+    const off = (id: number): Desk => ({ ...desk(id), active: false });
+    const states = allDeskStates([desk(1), off(2), off(3), off(4), off(5)], [
+      tk({ deskId: 3, status: 'waiting' }), done(4, 10), tk({ deskId: 5, status: 'cancelled' }),
+    ], T0);
+    expect(boardDesks(states).map((s) => s.desk.id)).toEqual([1, 3, 4]);
   });
 });
 

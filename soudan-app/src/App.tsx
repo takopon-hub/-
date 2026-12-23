@@ -71,7 +71,7 @@ function Main() {
       </main>
       <nav className="tabs" aria-label="メニュー">
         {tabs.map(([key, href, label]) => (
-          <a key={key} href={`#/${href}`} className={tab === key ? 'on' : ''} aria-current={tab === key ? 'page' : undefined}>{label}</a>
+          <a key={key} href={`#/${href}`} className={tab === key ? 'on' : ''} aria-current={tab === key ? 'page' : undefined}><TabIcon name={key} />{label}</a>
         ))}
       </nav>
       <div className="toasts" aria-live="polite">
@@ -79,6 +79,17 @@ function Main() {
       </div>
     </>
   );
+}
+
+/** 下のタブの絵柄(文字と合わせて見分けやすくする) */
+const TAB_ICON: Record<string, string> = {
+  register: 'M12 5v14M5 12h14',
+  board: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  visitors: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4 3.5-6 8-6s8 2 8 6',
+  admin: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+};
+function TabIcon({ name }: { name: string }) {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={TAB_ICON[name]} /></svg>;
 }
 
 /** 管理タブの中の切り替え(管理 / 集計) */

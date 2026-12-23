@@ -55,7 +55,8 @@ export function summarize(desks: Desk[], topics: Topic[], tickets: Ticket[], con
   return {
     done, recorded, unrecorded,
     byTopic: topics.map((topic) => ({ topic, count: topicCount.get(topic.id) ?? 0 })),
-    byDesk: [...byDesk.values()],
+    // 休止中で実績もない相談先(今回は参加しない機関)は集計に出さない
+    byDesk: [...byDesk.values()].filter((d) => d.desk.active || d.done + d.recorded > 0),
   };
 }
 

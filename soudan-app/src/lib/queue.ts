@@ -90,6 +90,14 @@ export function allDeskStates(desks: Desk[], tickets: Ticket[], nowMs: number): 
   return desks.map((d) => deskState(d, tickets, nowMs));
 }
 
+/**
+ * ボードに出す相談先。休止中で、この相談会で誰も並んでいない相談先(=今回は参加しない機関)は出さない。
+ * 途中で休止した相談先は、並んでいる人や実績が見えなくならないように残す。
+ */
+export function boardDesks(states: DeskState[]): DeskState[] {
+  return states.filter((s) => s.desk.active || s.waiting.length + s.serving.length + s.away.length + s.done.length > 0);
+}
+
 /** ご案内待ち: ブースが空いているのに、待っている人がいる相談先(案内担当が動くべき相談先) */
 export function readyDesks(states: DeskState[]): DeskState[] {
   return states.filter((s) => s.desk.active && s.waiting.length > 0 && s.serving.length < s.desk.booths);
