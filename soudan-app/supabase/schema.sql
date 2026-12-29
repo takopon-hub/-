@@ -4,7 +4,8 @@
 --  * テーブルは API に公開されない app スキーマに置く。public には公開用の関数(RPC)だけを置く。
 --  * すべての関数は先頭引数にパスコードを取り、関数内で権限(operator / viewer)を判定する。
 --  * 個人情報は一切取らない。相談者は受付番号だけで管理する(氏名・電話番号・メモの列はない)。
---  * 更新系はすべて operator のみ。
+--  * 更新系は operator のみ。例外は、相談先の職員(viewer)が自分のブースで行う
+--    相談の開始(start_ticket)・終了(finish_ticket)・相談内容の記録(save_consult)。
 --  * 通信断で同じ操作が再送されても壊れないよう、作成系はクライアントが採番した uuid を受け取り、
 --    状態遷移系は「すでにその状態なら成功扱い」にする。
 --  * Supabase の API 経由では「WHERE のない UPDATE / DELETE」が拒否されるため、全件対象でも where を書く。
@@ -153,6 +154,15 @@ declare r text := app.role_of(p);
 begin
   if r is null then raise exception 'E_AUTH: パスコードが違います'; end if;
   if r <> 'operator' then raise exception 'E_FORBIDDEN: この操作は操作者のみ行えます'; end if;
+end $$;
+
+-- 操作者と閲覧者(相談先の職員)の両方に許す操作で使う。権限名を返す。
+create or replace function app.require_staff(p text) returns text
+language plpgsql as $$
+declare r text := app.role_of(p);
+begin
+  if r is null then raise exception 'E_AUTH: パスコードが違います'; end if;
+  return r;
 end $$;
 
 create or replace function app.log(p_action text, p_detail text default '') returns void
@@ -346,9 +356,8 @@ end $$;
 
 create or replace function public.start_ticket(p_pass text, p_ticket_id uuid, p_booth int default null) returns jsonb
 language plpgsql security definer set search_path = app, public as $$
-declare t app.ticket; d app.desk; b int;
+declare r text := app.require_staff(p_pass); t app.ticket; d app.desk; b int;
 begin
-  perform app.require_operator(p_pass);
   select * into t from app.ticket where id = p_ticket_id for update;
   if not found then raise exception 'E_NOT_FOUND: 待ち札が見つかりません'; end if;
   if t.status = 'serving' then return jsonb_build_object('ok', true, 'already', true, 'booth', t.booth); end if;
@@ -367,21 +376,20 @@ begin
     if b is null then raise exception 'E_NO_BOOTH: 相談中の方がいるため開始できません'; end if;
   end if;
   update app.ticket set status = 'serving', booth = b, started_at = now() where id = p_ticket_id;
-  perform app.log('相談開始', app.visitor_no(t.visitor_id) || ' desk ' || t.desk_id);
+  perform app.log('相談開始', app.visitor_no(t.visitor_id) || ' desk ' || t.desk_id || case when r = 'viewer' then '(閲覧者)' else '' end);
   return jsonb_build_object('ok', true, 'already', false, 'booth', b);
 end $$;
 
 create or replace function public.finish_ticket(p_pass text, p_ticket_id uuid) returns jsonb
 language plpgsql security definer set search_path = app, public as $$
-declare t app.ticket;
+declare r text := app.require_staff(p_pass); t app.ticket;
 begin
-  perform app.require_operator(p_pass);
   select * into t from app.ticket where id = p_ticket_id for update;
   if not found then raise exception 'E_NOT_FOUND: 待ち札が見つかりません'; end if;
   if t.status = 'done' then return jsonb_build_object('ok', true, 'already', true); end if;
   if t.status <> 'serving' then raise exception 'E_BAD_STATE: 相談中ではありません'; end if;
   update app.ticket set status = 'done', ended_at = now() where id = p_ticket_id;
-  perform app.log('相談終了', app.visitor_no(t.visitor_id) || ' desk ' || t.desk_id);
+  perform app.log('相談終了', app.visitor_no(t.visitor_id) || ' desk ' || t.desk_id || case when r = 'viewer' then '(閲覧者)' else '' end);
   return jsonb_build_object('ok', true, 'already', false);
 end $$;
 
@@ -497,7 +505,7 @@ end $$;
 -- ---------------------------------------------------------------- 公開 RPC: 相談内容の記録
 
 -- 相談中・相談済みの待ち札に、相談分類と短い自由記述を記録する(上書き保存。分類も記述も空なら記録を消す)。
--- 操作者に加え、管理画面で許可していれば閲覧者(相談先の職員)も記録できる。ほかの操作は従来どおり操作者のみ。
+-- 操作者に加え、管理画面で許可していれば閲覧者(相談先の職員)も記録できる。相談の開始・終了以外の操作は操作者のみ。
 create or replace function public.save_consult(p_pass text, p_ticket_id uuid, p_topics int[], p_note text default null) returns jsonb
 language plpgsql security definer set search_path = app, public as $$
 declare r text := app.role_of(p_pass); t app.ticket; tp int[]; n text := nullif(btrim(coalesce(p_note, '')), '');

@@ -6,6 +6,8 @@ import type { Role, Snapshot } from './types';
 
 const POLL_MS = 3000;
 const PASS_KEY = 'soudan.pass';
+/** 閲覧者が選んだ自分のブース(相談先のID)。この端末だけに保存し、ログアウトで消す */
+export const BOOTH_KEY = 'soudan.booth';
 
 const safe = {
   get(k: string): string | null { try { return localStorage.getItem(k); } catch { return null; } },
@@ -68,6 +70,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     safe.del(PASS_KEY);
+    safe.del(BOOTH_KEY);
     setPass(null);
     setSnap(null);
   }, []);

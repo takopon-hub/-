@@ -258,6 +258,31 @@ test('離席: 誰も先に案内されなければ、戻ると元の位置(真�
   assert.deepEqual(await mine(), [a.v, b.v, c.v]);
 });
 
+test('閲覧者(相談先の職員)は相談の開始・終了ができる。並び・取消・付け替え・戻す・帰宅はできない', { skip }, async () => {
+  const d = await deskId('賃貸住宅経営者協会');
+  const a = await reg('ブースA', d);
+  const b = await reg('ブースB', d);
+  await fails(rpc('start_ticket', ['wrong-pass', a.t, null]), 'E_AUTH');
+  await rpc('start_ticket', [VW, a.t, null]);
+  assert.equal((await rpc('start_ticket', [VW, a.t, null])).already, true, '再送しても二重にならない');
+  await fails(rpc('start_ticket', [VW, b.t, null]), 'E_NO_BOOTH');
+  await fails(rpc('finish_ticket', ['wrong-pass', a.t]), 'E_AUTH');
+  await rpc('finish_ticket', [VW, a.t]);
+  assert.equal((await rpc('finish_ticket', [OP, a.t])).already, true, '操作者が同時に押しても成功扱い');
+  const t = (await snap()).tickets.find((x) => x.id === a.t);
+  assert.equal(t.status, 'done');
+  assert.ok(t.startedAt && t.endedAt);
+  await fails(rpc('revert_ticket', [VW, a.t]), 'E_FORBIDDEN');
+  await fails(rpc('cancel_ticket', [VW, b.t]), 'E_FORBIDDEN');
+  await fails(rpc('swap_tickets', [VW, a.t, b.t]), 'E_FORBIDDEN');
+  await fails(rpc('move_ticket', [VW, b.t, uuid(), 1]), 'E_FORBIDDEN');
+  await fails(rpc('enqueue', [VW, uuid(), a.v, 1]), 'E_FORBIDDEN');
+  await fails(rpc('leave_visitor', [VW, a.v]), 'E_FORBIDDEN');
+  const log = await rpc('get_log', [OP]);
+  assert.ok(log.some((l) => l.action === '相談開始' && l.detail.endsWith('(閲覧者)')));
+  assert.ok(log.some((l) => l.action === '相談終了' && l.detail.endsWith('(閲覧者)')));
+});
+
 test('相談内容の記録: 分類(複数)と短い自由記述を待ち札ごとに上書き保存。閲覧者も記録でき、管理で禁止できる', { skip }, async () => {
   const d = await deskId('熊本中央信用金庫');
   const a = await reg('記録A', d);

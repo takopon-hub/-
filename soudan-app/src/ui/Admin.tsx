@@ -107,7 +107,7 @@ function RecordPolicy() {
     <label className="check">
       <input type="checkbox" checked={on}
         onChange={(e) => act('set_record_policy', { p_viewer_can_record: e.target.checked }, '記録の権限を変更')} />
-      <span>閲覧用パスコードの職員(各相談先の職員)も相談内容を記録できる(受付・案内などの操作はできません)</span>
+      <span>閲覧用パスコードの職員(各相談先の職員)も相談内容を記録できる(自分のブースの相談の受付・終了は、この設定に関係なくできます)</span>
     </label>
   );
 }

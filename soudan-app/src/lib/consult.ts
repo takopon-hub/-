@@ -60,6 +60,47 @@ export function summarize(desks: Desk[], topics: Topic[], tickets: Ticket[], con
   };
 }
 
+export interface BoothStats {
+  /** 受付した人数(相談中 + 相談済み。同じ人が2回来ても1人) */
+  received: number;
+  /** 相談を終えた人数(同じ人が2回来ても1人) */
+  finishedPeople: number;
+  /** 相談を終えた件数と、そのうち内容が未記録の件数 */
+  done: number;
+  unrecorded: number;
+  /** 相談時間(分)。終えた相談が1件もなければ null */
+  avgMinutes: number | null;
+  maxMinutes: number | null;
+  totalMinutes: number;
+  recorded: number;
+  /** 件数の多い順。0件の分類は含めない */
+  byTopic: Array<{ topic: Topic; count: number }>;
+}
+
+/** 1つの相談先(ブース)だけの集計。ほかの相談先の待ち札は数えない。 */
+export function boothStats(deskId: number, topics: Topic[], tickets: Ticket[], consults: Consult[] | undefined): BoothStats {
+  const cm = consultMap(consults);
+  const mine = tickets.filter((t) => t.deskId === deskId && recordable(t));
+  const done = mine.filter((t) => t.status === 'done');
+  const mins = done.map((t) => minutesBetween(t.startedAt, t.endedAt)).filter((m): m is number => m !== null);
+  const total = mins.reduce((a, b) => a + b, 0);
+  const recorded = mine.flatMap((t) => cm.get(t.id) ?? []);
+  return {
+    received: new Set(mine.map((t) => t.visitorId)).size,
+    finishedPeople: new Set(done.map((t) => t.visitorId)).size,
+    done: done.length,
+    unrecorded: done.filter((t) => !cm.has(t.id)).length,
+    avgMinutes: mins.length ? Math.round(total / mins.length) : null,
+    maxMinutes: mins.length ? Math.max(...mins) : null,
+    totalMinutes: total,
+    recorded: recorded.length,
+    byTopic: topics
+      .map((topic) => ({ topic, count: recorded.filter((c) => c.topics.includes(topic.id)).length }))
+      .filter((x) => x.count > 0)
+      .sort((a, b) => b.count - a.count || a.topic.sort - b.topic.sort),
+  };
+}
+
 /** 選んだ分類名を「、」でつなぐ(表示用) */
 export function topicNames(ids: number[], topics: Topic[]): string {
   const names = new Map(topics.map((t) => [t.id, t.name]));

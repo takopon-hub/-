@@ -37,9 +37,15 @@ async function login(page, pass) {
   await vw.waitForSelector('text=パスコードが違います');
   await vw.fill('#pass', VW);
   await vw.click('button:has-text("ログイン")');
-  await vw.waitForSelector('text=閲覧のみ');
-  assert.equal(await vw.locator('nav.tabs a', { hasText: '受付' }).count(), 0, '閲覧者に受付タブが出ない');
-  assert.equal(await vw.locator('nav.tabs a', { hasText: '管理' }).count(), 0, '閲覧者に管理タブが出ない');
+  // 閲覧者(相談先の職員)は、最初に自分のブースを選ぶ。選ぶまではタブも出ない
+  await vw.waitForSelector('h2:has-text("自分のブースを選んでください")');
+  assert.equal(await vw.locator('[data-booth]').count(), 17);
+  assert.equal(await vw.locator('nav.tabs').count(), 0);
+  await shot(vw, '02-booth-choose');
+  await vw.click('[data-booth="肥後銀行"]');
+  await vw.click('[data-confirm-ok]');
+  await vw.waitForSelector('h2.page-title:has-text("肥後銀行")');
+  assert.deepEqual(await vw.locator('nav.tabs a').allInnerTexts(), ['相談', '集計'], '閲覧者のタブの並び');
   await login(op, OP);
   await op.waitForSelector('text=操作者');
 
@@ -80,8 +86,15 @@ async function login(page, pass) {
   assert.match(await cls('熊本弁護士会①'), /cat-public/);
   assert.match(await cls('賃貸住宅経営者協会'), /cat-private/);
   assert.match(await cls('肥後銀行'), /cat-finance/);
-  await vw.waitForSelector('article.desk.lv5:has(h3:text-is("肥後銀行"))', { timeout: 8000 });
-  await shot(vw, '02-board-viewer');
+  await vw.waitForSelector('h3:has-text("待っている方 (5人)")', { timeout: 8000 });
+  // 他の画面のURLを直接開いても、自分のブースの画面のまま(ほかの相談先は見えない)
+  for (const h of ['', 'desk/1', 'visitors', 'summary', 'admin', 'register']) {
+    await vw.goto(`${BASE}/#/${h}`);
+    await vw.waitForSelector('h2.page-title:has-text("肥後銀行")');
+    assert.ok(!/弁護士会|熊本銀行|006番/.test(await vw.locator('body').innerText()), `#/${h} で他の相談先が見えない`);
+  }
+  await vw.goto(`${BASE}/#/`);
+  await shot(vw, '02c-booth-waiting');
 
   // --- ボード先頭の注意表示: 空いているブースに待ちがいる相談先が並ぶ
   await op.waitForSelector('.guide-box');
@@ -166,42 +179,56 @@ async function login(page, pass) {
   await op.click('[data-confirm-ok]');
   await op.click('[role=dialog] button:has-text("あとで")');
 
-  // --- 閲覧者: メモ・操作ボタンなし、希望先は見える
-  await vw.click('nav.tabs a:has-text("相談者")');
-  await vw.click('a.row-btn:has-text("001番")');
-  await vw.waitForSelector('h2:has-text("001番")');
-  assert.equal(await vw.locator('button:has-text("帰宅")').count(), 0);
-  const vwText = await vw.locator('main').innerText();
-  assert.ok(vwText.includes('熊本銀行') && !/携帯|電話/.test(vwText), '閲覧者に電話・携帯の表示がない');
-  await shot(vw, '07-visitor-viewer');
-
-  // --- 閲覧者(相談先の職員)も、相談先画面の「相談済み」から相談内容を記録できる(受付・案内のボタンは出ない)
-  await vw.goto(`${BASE}/#/`);
-  await vw.click('article.desk:has(h3:text-is("肥後銀行")) h3');
-  await vw.waitForSelector('h3.section:has-text("相談済み")');
-  assert.equal(await vw.locator('button:has-text("案内して開始")').count(), 0);
-  const unrec = vw.locator('ul.list li', { hasText: '001番' }).filter({ hasText: '未記録' });
-  await unrec.locator('button:has-text("内容を記録")').click();
+  // --- 閲覧者(相談先の職員): 自分のブースの相談メモを書く → 次の方を受付 → 終了 → メモ
+  const doneLi = (no) => vw.locator('ul[aria-label="相談が終わった方"] li', { hasText: no });
+  await doneLi('001番').locator('button:has-text("メモを書く")').click();
   await vw.waitForSelector('[role=dialog]:has-text("相談内容の記録")');
   await vw.click('[role=dialog] button[data-topic="二重ローン・被災ローン減免制度"]');
   await vw.click('[role=dialog] button[data-topic="住宅ローン(新規借入)"]');
   await vw.click('[role=dialog] button:has-text("記録する")');
-  await vw.waitForSelector('ul.list li:has-text("001番"):has-text("二重ローン")');
-  assert.equal(await vw.locator('.consult-line.none').count(), 0, '肥後銀行の相談はすべて記録済み');
-  await shot(vw, '07a-desk-consults-viewer');
+  await vw.waitForSelector('ul[aria-label="相談が終わった方"] li:has-text("001番"):has-text("二重ローン")');
+  const waitLi = (no) => vw.locator('ol[aria-label="待っている方"] li', { hasText: no });
+  await waitLi('004番').locator('button:has-text("受付")').click();
+  await vw.click('[data-confirm-cancel]');
+  assert.equal(await vw.locator('ul[aria-label="相談中"] li').count(), 0, 'やめるを押すと受付されない');
+  await waitLi('004番').locator('button:has-text("受付")').click();
+  await vw.click('[data-confirm-ok]');
+  await vw.waitForSelector('ul[aria-label="相談中"] li:has-text("004番")');
+  assert.equal(await waitLi('005番').locator('button:has-text("受付")').isDisabled(), true, '相談中は次の方を受付できない');
+  await shot(vw, '07-booth-serving');
+  await op.waitForSelector('ul.list li:has-text("004番") .elapsed', { timeout: 8000 });   // 操作者の画面にも反映
+  await vw.click('ul[aria-label="相談中"] button:has-text("終了")');
+  await vw.click('[data-confirm-ok]');
+  await vw.waitForSelector('[role=dialog]:has-text("相談内容の記録")');
+  await vw.click('[role=dialog] button[data-topic="返済・条件変更"]');
+  await vw.click('[role=dialog] button:has-text("記録する")');
+  await vw.waitForSelector('ul[aria-label="相談が終わった方"] li:has-text("004番"):has-text("返済・条件変更")');
+  await op.click('nav.tabs a:has-text("ボード")');
+  await op.waitForSelector('.warn-link:has-text("行き先未決定")', { timeout: 8000 });     // 次の行き先は操作者が決める
+  await shot(vw, '07a-booth-done');
 
-  // --- 集計: 分類別・相談先別。閲覧者には CSV ボタンを出さない
+  // --- 閲覧者の集計: 自分のブースの人数・時間・内容だけ
   await vw.click('nav.tabs a:has-text("集計")');
-  await vw.waitForSelector('table[aria-label="相談分類別の件数"]');
-  const topRow = await vw.locator('table[aria-label="相談分類別の件数"] tbody tr').first().innerText();
-  assert.match(topRow, /住宅ローン\(新規借入\)\s+2\s+100%/, '住宅ローンが2件で最多');
-  assert.match(await vw.locator('table[aria-label="相談先別の件数"]').innerText(), /肥後銀行[\s\S]*?2\s+2/);
+  await vw.waitForSelector('table[aria-label="相談の内容別の件数"]');
+  assert.match(await vw.locator('section[aria-label="人数"]').innerText(), /3\s*受付した人\s*3\s*相談を終えた人\s*0\s*メモ未記入/);
+  assert.match(await vw.locator('section[aria-label="相談時間"]').innerText(), /2[5-9]\s*最長/);
+  assert.match(await vw.locator('table[aria-label="相談の内容別の件数"] tbody tr').first().innerText(), /住宅ローン\(新規借入\)\s+2\s+67%/);
+  assert.ok(!/弁護士会|熊本銀行/.test(await vw.locator('body').innerText()), '集計に他の相談先が出ない');
   assert.equal(await vw.locator('button:has-text("CSV"), button:has-text("明細")').count(), 0);
-  await shot(vw, '07d-summary-viewer');
+  await shot(vw, '07d-booth-summary');
+
+  // --- ブースの選び直し: 別のブースにすると、前のブースの人は見えない。再読み込みしても選んだまま
+  await vw.click('button:has-text("ブースを変える")');
+  await vw.click('[data-confirm-ok]');
+  await vw.click('[data-booth="熊本信用金庫"]');
+  await vw.click('[data-confirm-ok]');
+  await vw.waitForSelector('ol[aria-label="待っている方"] li:has-text("003番")');
+  assert.ok(!/001番|002番|肥後銀行/.test(await vw.locator('body').innerText()));
+  await vw.reload();
+  await vw.waitForSelector('h2.page-title:has-text("熊本信用金庫")');
   // 操作者は「管理」タブの中で 管理 / 集計 を切り替える
   assert.equal(await op.locator('nav.tabs a', { hasText: '集計' }).count(), 0, '操作者の下のタブに集計は単独で出ない');
   assert.deepEqual(await op.locator('nav.tabs a').allInnerTexts(), ['受付', 'ボード', '相談者', '管理'], 'タブの並び');
-  assert.deepEqual(await vw.locator('nav.tabs a').allInnerTexts(), ['ボード', '相談者', '集計'], '閲覧者のタブの並び');
   await op.click('nav.tabs a:has-text("管理")');
   await op.click('nav.seg a:has-text("集計")');
   await op.waitForSelector('button:has-text("明細")');
@@ -236,7 +263,7 @@ async function login(page, pass) {
   await op.waitForSelector('article.desk:has(h3:text-is("肥後銀行")) .record');
   await op.click('article.desk:has(h3:text-is("肥後銀行")) .record summary');
   const rec = await op.locator('article.desk:has(h3:text-is("肥後銀行")) .record').innerText();
-  assert.match(rec, /相談実績 2件/);
+  assert.match(rec, /相談実績 3件/);
   assert.match(rec, /002番/);
   await shot(op, '06c-record');
 
@@ -248,10 +275,16 @@ async function login(page, pass) {
   await vw.waitForSelector('button.theme-btn:has-text("ライト")');
   assert.equal(await vbg(), 'rgb(244, 246, 249)', '閲覧者もライトにできる');
   await shot(vw, '07c-viewer-light');
+  await vw.goto(`${BASE}/#/stats`);
+  await vw.evaluate(() => document.documentElement.dataset.theme = 'dark');
+  await shot(vw, '07f-booth-dark');
+  await vw.evaluate(() => document.documentElement.dataset.theme = 'light');
   await vw.click('button.theme-btn');
   assert.equal(await vbg(), 'rgb(17, 22, 29)');
   await vw.click('button.theme-btn');
   await vw.waitForSelector('button.theme-btn:has-text("自動")');
+
+  await vw.emulateMedia({ colorScheme: 'light' });
 
   // --- 通信断: オフラインで「帰宅」→ 保存され、復帰後に自動送信される
   await op.click('nav.tabs a:has-text("相談者")');

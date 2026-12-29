@@ -38,7 +38,7 @@ export function Login() {
           onChange={(e) => setPass(e.target.value)} placeholder="配布されたパスコード" />
         {err && <p className="error" role="alert">{err}</p>}
         <button className="btn primary block" disabled={busy || !pass.trim()}>{busy ? '確認中…' : 'ログイン'}</button>
-        <p className="hint">操作用のパスコードで受付・案内の操作ができます。閲覧用のパスコードでは待ち状況の確認のみ行えます。</p>
+        <p className="hint">操作用のパスコードでは受付・案内など全体の操作ができます。閲覧用のパスコードでは、自分のブースを選んで、相談の受付・終了・メモの記入ができます。</p>
       </form>
     </main>
   );

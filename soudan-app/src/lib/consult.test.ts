@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detailCsv, summarize, summaryCsv, toCsv, topicNames } from './consult';
+import { boothStats, detailCsv, summarize, summaryCsv, toCsv, topicNames } from './consult';
 import type { Consult, Desk, Ticket, Topic, Visitor } from './types';
 
 const desks: Desk[] = [
@@ -60,5 +60,23 @@ describe('CSV', () => {
     const lines = summaryCsv(summarize(desks, topics, tickets, consults), topics).trim().split('\r\n');
     expect(lines[1]).toBe('肥後銀行,金融機関,2,1,1,1,0');
     expect(lines.at(-1)).toBe('合計,,3,3,1,1,2');
+  });
+});
+
+describe('自分のブースだけの集計', () => {
+  it('ほかの相談先・取消の札は数えず、人数・時間・分類を出す', () => {
+    const s = boothStats(1, topics, tickets, consults);
+    expect([s.received, s.finishedPeople, s.done, s.unrecorded, s.recorded]).toEqual([2, 2, 2, 1, 1]);
+    expect([s.avgMinutes, s.maxMinutes, s.totalMinutes]).toEqual([25, 25, 50]);
+    expect(s.byTopic.map((x) => [x.topic.id, x.count])).toEqual([[10, 1], [20, 1]]);
+  });
+  it('相談中は受付した人に入れ、相談時間には入れない', () => {
+    const s = boothStats(2, topics, tickets, consults);
+    expect([s.received, s.finishedPeople, s.recorded, s.totalMinutes]).toEqual([2, 1, 2, 25]);
+  });
+  it('同じ人が2回相談しても人数は1人、実績がなければ平均は出さない', () => {
+    const s = boothStats(1, topics, [tk('a', 'v1', 1, 'done'), tk('x', 'v1', 1, 'done')], []);
+    expect([s.received, s.finishedPeople, s.done]).toEqual([1, 1, 2]);
+    expect(boothStats(9, topics, tickets, consults).avgMinutes).toBeNull();
   });
 });
