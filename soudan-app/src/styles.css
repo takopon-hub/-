@@ -303,3 +303,5 @@ textarea:focus-visible { outline: 3px solid #f5a623; outline-offset: 2px; }
 .booth-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .booth-no { font-size: 22px; font-variant-numeric: tabular-nums; }
 .booth-actions .btn { flex: 1; }
+.booth-now b { font-size: 32px; }
+.booth-now .over { background: var(--over); border-color: var(--over); color: #fff; } .booth-now .over span { color: #fff; }

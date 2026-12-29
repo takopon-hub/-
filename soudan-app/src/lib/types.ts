@@ -55,7 +55,7 @@ export interface Consult {
 export interface Snapshot {
   role: Role;
   now: string;
-  /** 閲覧者も相談内容を記録できるか */
+  /** 相談ブースも相談内容を記録できるか */
   viewerCanRecord?: boolean;
   topics?: Topic[];
   consults?: Consult[];

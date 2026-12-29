@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BOOTH_KEY, storage, useStore } from '../lib/store';
-import type { DeskState } from '../lib/queue';
+import { isOvertime, type DeskState } from '../lib/queue';
 import type { Ticket } from '../lib/types';
 import { boothStats, consultMap, topicNames } from '../lib/consult';
 import { CATEGORY_LABEL, hhmm, minutesBetween, noLabel } from '../lib/format';
@@ -10,7 +10,7 @@ import { ConsultSheet } from './ConsultSheet';
 import { Frame } from './Frame';
 
 /**
- * 閲覧用パスコードの職員(各相談先の職員)の画面。
+ * 相談ブース用パスコードの職員(各相談先の職員)の画面。
  * 最初に自分のブースを選び、そのあとは自分のブースの受付・メモ・終了と集計だけを扱う。
  * ほかの相談先の待ち状況や相談内容は表示しない。
  */
@@ -116,8 +116,16 @@ function BoothDesk({ s }: { s: DeskState }) {
     if (r !== false && memo.canRecord && !memo.consults.has(t.id)) memo.open({ ticketId: t.id, ended: true });
   }
 
+  // いま相談中の方の経過時間(複数いるときは一番長い方)
+  const elapsed = s.serving.length ? Math.max(...s.serving.map((t) => minutesBetween(t.startedAt, nowMs) ?? 0)) : null;
+
   return (
     <>
+      <section className="summary booth-now" aria-label="いまの状況">
+        <div className={isOvertime(elapsed) ? 'over' : ''}><b>{elapsed ?? '—'}</b><span>相談の経過(分)</span></div>
+        <div><b>{s.waiting.length}</b><span>待っている人</span></div>
+        <div><b>{s.done.length}</b><span>相談済み(件)</span></div>
+      </section>
       <h3 className="section">相談中</h3>
       {s.serving.length === 0 && <Empty>相談中の方はいません</Empty>}
       <ul className="list" aria-label="相談中">

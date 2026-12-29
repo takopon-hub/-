@@ -6,7 +6,7 @@ import type { Role, Snapshot } from './types';
 
 const POLL_MS = 3000;
 const PASS_KEY = 'soudan.pass';
-/** 閲覧者が選んだ自分のブース(相談先のID)。この端末だけに保存し、ログアウトで消す */
+/** 相談ブースが選んだ自分のブース(相談先のID)。この端末だけに保存し、ログアウトで消す */
 export const BOOTH_KEY = 'soudan.booth';
 
 const safe = {
@@ -21,7 +21,7 @@ export interface Toast { id: number; text: string; kind: 'info' | 'error' }
 interface Ctx {
   role: Role | null;
   snap: Snapshot | null;
-  /** 相談内容を記録できるか(操作者、または許可されている閲覧者) */
+  /** 相談内容を記録できるか(操作者、または許可されている相談ブース) */
   canRecord: boolean;
   nowMs: number;
   deskStates: DeskState[];

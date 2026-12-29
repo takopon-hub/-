@@ -37,7 +37,7 @@ async function login(page, pass) {
   await vw.waitForSelector('text=パスコードが違います');
   await vw.fill('#pass', VW);
   await vw.click('button:has-text("ログイン")');
-  // 閲覧者(相談先の職員)は、最初に自分のブースを選ぶ。選ぶまではタブも出ない
+  // 相談ブース(相談先の職員)は、最初に自分のブースを選ぶ。選ぶまではタブも出ない
   await vw.waitForSelector('h2:has-text("自分のブースを選んでください")');
   assert.equal(await vw.locator('[data-booth]').count(), 17);
   assert.equal(await vw.locator('nav.tabs').count(), 0);
@@ -45,7 +45,7 @@ async function login(page, pass) {
   await vw.click('[data-booth="肥後銀行"]');
   await vw.click('[data-confirm-ok]');
   await vw.waitForSelector('h2.page-title:has-text("肥後銀行")');
-  assert.deepEqual(await vw.locator('nav.tabs a').allInnerTexts(), ['相談', '集計'], '閲覧者のタブの並び');
+  assert.deepEqual(await vw.locator('nav.tabs a').allInnerTexts(), ['相談', '集計'], '相談ブースのタブの並び');
   await login(op, OP);
   await op.waitForSelector('text=操作者');
 
@@ -94,6 +94,9 @@ async function login(page, pass) {
     assert.ok(!/弁護士会|熊本銀行|006番/.test(await vw.locator('body').innerText()), `#/${h} で他の相談先が見えない`);
   }
   await vw.goto(`${BASE}/#/`);
+  assert.match(await vw.locator('.booth-now').innerText(), /—\s*相談の経過\(分\)\s*5\s*待っている人\s*0\s*相談済み/);
+  assert.match(await vw.locator('.role').innerText(), /相談ブース/);
+  assert.ok(!/閲覧/.test(await vw.locator('body').innerText()), '「閲覧」の文字が残っていない');
   await shot(vw, '02c-booth-waiting');
 
   // --- ボード先頭の注意表示: 空いているブースに待ちがいる相談先が並ぶ
@@ -137,6 +140,8 @@ async function login(page, pass) {
   if (pg) {
     await pg.query(`update app.ticket set started_at = now() - interval '25 minutes' where status = 'serving'`);
     await op.waitForSelector('.elapsed.over', { timeout: 8000 });
+    await vw.waitForSelector('.booth-now .over', { timeout: 8000 });
+    await shot(vw, '05c-booth-overtime');
     assert.match(await op.locator('.elapsed.over').first().innerText(), /2[0-9]\s*分経過/);
     await shot(op, '05-desk-overtime');
   }
@@ -179,7 +184,7 @@ async function login(page, pass) {
   await op.click('[data-confirm-ok]');
   await op.click('[role=dialog] button:has-text("あとで")');
 
-  // --- 閲覧者(相談先の職員): 自分のブースの相談メモを書く → 次の方を受付 → 終了 → メモ
+  // --- 相談ブース(相談先の職員): 自分のブースの相談メモを書く → 次の方を受付 → 終了 → メモ
   const doneLi = (no) => vw.locator('ul[aria-label="相談が終わった方"] li', { hasText: no });
   await doneLi('001番').locator('button:has-text("メモを書く")').click();
   await vw.waitForSelector('[role=dialog]:has-text("相談内容の記録")');
@@ -207,7 +212,7 @@ async function login(page, pass) {
   await op.waitForSelector('.warn-link:has-text("行き先未決定")', { timeout: 8000 });     // 次の行き先は操作者が決める
   await shot(vw, '07a-booth-done');
 
-  // --- 閲覧者の集計: 自分のブースの人数・時間・内容だけ
+  // --- 相談ブースの集計: 自分のブースの人数・時間・内容だけ
   await vw.click('nav.tabs a:has-text("集計")');
   await vw.waitForSelector('table[aria-label="相談の内容別の件数"]');
   assert.match(await vw.locator('section[aria-label="人数"]').innerText(), /3\s*受付した人\s*3\s*相談を終えた人\s*0\s*メモ未記入/);
@@ -267,13 +272,13 @@ async function login(page, pass) {
   assert.match(rec, /002番/);
   await shot(op, '06c-record');
 
-  // --- 閲覧者も、画面上部のボタンで 自動 → ライト → ダーク と切り替えられる
+  // --- 相談ブースも、画面上部のボタンで 自動 → ライト → ダーク と切り替えられる
   const vbg = () => vw.evaluate(() => getComputedStyle(document.body).backgroundColor);
   await vw.emulateMedia({ colorScheme: 'dark' });
   assert.equal(await vbg(), 'rgb(17, 22, 29)');
   await vw.click('button.theme-btn');
   await vw.waitForSelector('button.theme-btn:has-text("ライト")');
-  assert.equal(await vbg(), 'rgb(244, 246, 249)', '閲覧者もライトにできる');
+  assert.equal(await vbg(), 'rgb(244, 246, 249)', '相談ブースもライトにできる');
   await shot(vw, '07c-viewer-light');
   await vw.goto(`${BASE}/#/stats`);
   await vw.evaluate(() => document.documentElement.dataset.theme = 'dark');

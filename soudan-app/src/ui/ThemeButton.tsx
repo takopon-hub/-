@@ -4,7 +4,7 @@ import { getTheme, setTheme, type Theme } from '../lib/theme';
 const NEXT: Record<Theme, Theme> = { auto: 'light', light: 'dark', dark: 'auto' };
 const LABEL: Record<Theme, string> = { auto: '自動', light: 'ライト', dark: 'ダーク' };
 
-/** 画面上部の表示切り替え(自動 → ライト → ダーク)。操作者・閲覧者のどちらも使える。この端末だけの設定。 */
+/** 画面上部の表示切り替え(自動 → ライト → ダーク)。操作者・相談ブースのどちらも使える。この端末だけの設定。 */
 export function ThemeButton() {
   const [t, setT] = useState<Theme>(getTheme());
   return (

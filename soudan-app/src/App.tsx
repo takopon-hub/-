@@ -28,7 +28,7 @@ function Shell() {
     }
     return <Login />;
   }
-  // 閲覧者(相談先の職員)は、自分のブース専用の画面だけを使う
+  // 相談ブース(相談先の職員)は、自分のブース専用の画面だけを使う
   return snap.role === 'operator' ? <Main /> : <Booth />;
 }
 

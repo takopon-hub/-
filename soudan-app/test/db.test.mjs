@@ -62,7 +62,7 @@ test('相談先は区分つきで、公的→民間→金融の順。弁護士�
   assert.ok(d.every((x) => x.booths === 1));
 });
 
-test('パスコード: 不一致は拒否、閲覧者は更新できない', { skip }, async () => {
+test('パスコード: 不一致は拒否、相談ブースは更新できない', { skip }, async () => {
   await fails(rpc('snapshot', ['wrong']), 'E_AUTH');
   await fails(rpc('snapshot', ['']), 'E_AUTH');
   await fails(rpc('register_visitor', [VW, uuid(), uuid(), 1, []]), 'E_FORBIDDEN');
@@ -258,7 +258,7 @@ test('離席: 誰も先に案内されなければ、戻ると元の位置(真�
   assert.deepEqual(await mine(), [a.v, b.v, c.v]);
 });
 
-test('閲覧者(相談先の職員)は相談の開始・終了ができる。並び・取消・付け替え・戻す・帰宅はできない', { skip }, async () => {
+test('相談ブース(相談先の職員)は相談の開始・終了ができる。並び・取消・付け替え・戻す・帰宅はできない', { skip }, async () => {
   const d = await deskId('賃貸住宅経営者協会');
   const a = await reg('ブースA', d);
   const b = await reg('ブースB', d);
@@ -279,11 +279,11 @@ test('閲覧者(相談先の職員)は相談の開始・終了ができる。並
   await fails(rpc('enqueue', [VW, uuid(), a.v, 1]), 'E_FORBIDDEN');
   await fails(rpc('leave_visitor', [VW, a.v]), 'E_FORBIDDEN');
   const log = await rpc('get_log', [OP]);
-  assert.ok(log.some((l) => l.action === '相談開始' && l.detail.endsWith('(閲覧者)')));
-  assert.ok(log.some((l) => l.action === '相談終了' && l.detail.endsWith('(閲覧者)')));
+  assert.ok(log.some((l) => l.action === '相談開始' && l.detail.endsWith('(相談ブース)')));
+  assert.ok(log.some((l) => l.action === '相談終了' && l.detail.endsWith('(相談ブース)')));
 });
 
-test('相談内容の記録: 分類(複数)と短い自由記述を待ち札ごとに上書き保存。閲覧者も記録でき、管理で禁止できる', { skip }, async () => {
+test('相談内容の記録: 分類(複数)と短い自由記述を待ち札ごとに上書き保存。相談ブースも記録でき、管理で禁止できる', { skip }, async () => {
   const d = await deskId('熊本中央信用金庫');
   const a = await reg('記録A', d);
   const s0 = await snap();
@@ -292,7 +292,7 @@ test('相談内容の記録: 分類(複数)と短い自由記述を待ち札ご�
   const [t1, t2] = s0.topics.map((x) => x.id);
   await fails(rpc('save_consult', [OP, a.t, [t1], null]), 'E_BAD_STATE');     // 待機中は記録できない
   await rpc('start_ticket', [OP, a.t, null]);
-  await rpc('save_consult', [VW, a.t, [t2, t1, t1], ' 返済期間の延長 ']);        // 閲覧者も可。重複・空白は整える
+  await rpc('save_consult', [VW, a.t, [t2, t1, t1], ' 返済期間の延長 ']);        // 相談ブースも可。重複・空白は整える
   let c = (await snap(VW)).consults.find((x) => x.ticketId === a.t);
   assert.deepEqual([c.topics, c.note], [[t1, t2].sort((x, y) => x - y), '返済期間の延長']);
   await rpc('finish_ticket', [OP, a.t]);
@@ -304,7 +304,7 @@ test('相談内容の記録: 分類(複数)と短い自由記述を待ち札ご�
   await fails(rpc('save_consult', [OP, a.t, [999999], null]), 'E_INPUT');
   await fails(rpc('save_consult', [OP, a.t, [t1], 'あ'.repeat(101)]), 'E_INPUT');
   await fails(rpc('save_consult', ['wrong-pass', a.t, [t1], null]), 'E_AUTH');
-  // 管理で「操作者のみ」にすると閲覧者は記録できない
+  // 管理で「操作者のみ」にすると相談ブースは記録できない
   await fails(rpc('set_record_policy', [VW, false]), 'E_FORBIDDEN');
   await rpc('set_record_policy', [OP, false]);
   await fails(rpc('save_consult', [VW, a.t, [t1], null]), 'E_FORBIDDEN');
@@ -314,7 +314,7 @@ test('相談内容の記録: 分類(複数)と短い自由記述を待ち札ご�
   assert.equal((await snap()).consults.some((x) => x.ticketId === a.t), false);
   await rpc('save_consult', [OP, a.t, [t1], null]);
   const log = await rpc('get_log', [OP]);
-  assert.ok(log.some((l) => l.action === '相談内容を記録' && /\(閲覧者\)$/.test(l.detail)));
+  assert.ok(log.some((l) => l.action === '相談内容を記録' && /\(相談ブース\)$/.test(l.detail)));
 });
 
 test('相談分類の追加・名前変更・休止は操作者のみ。schema.sql を再実行しても分類は増えず記録も残る', { skip }, async () => {

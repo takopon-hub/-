@@ -13,7 +13,7 @@
 --
 -- 初回セットアップ(SQL エディタで実行):
 --   1. このファイルを実行する
---   2. select app.init_passcodes('操作用パスコード(8文字以上)', '閲覧用パスコード(8文字以上)');
+--   2. select app.init_passcodes('操作用パスコード(8文字以上)', '相談ブース用パスコード(8文字以上)');
 --
 -- 旧バージョン(電話番号あり)からの切り替え: 先に reset.sql を実行してから、このファイルを実行する。
 
@@ -116,7 +116,7 @@ create table if not exists app.consult (
   updated_at timestamptz not null default now()
 );
 
--- 閲覧用パスコードの職員(相談先の職員)にも相談内容の記録を許すか(管理画面で切り替え)
+-- 相談ブース用パスコードの職員(相談先の職員)にも相談内容の記録を許すか(管理画面で切り替え)
 alter table app.config add column if not exists viewer_can_record boolean not null default true;
 
 alter table app.config  enable row level security;
@@ -156,7 +156,7 @@ begin
   if r <> 'operator' then raise exception 'E_FORBIDDEN: この操作は操作者のみ行えます'; end if;
 end $$;
 
--- 操作者と閲覧者(相談先の職員)の両方に許す操作で使う。権限名を返す。
+-- 操作者と相談ブース(相談先の職員)の両方に許す操作で使う。権限名を返す。
 create or replace function app.require_staff(p text) returns text
 language plpgsql as $$
 declare r text := app.role_of(p);
@@ -192,7 +192,7 @@ begin
     raise exception 'E_WEAK: パスコードは8文字以上にしてください';
   end if;
   if p_operator = p_viewer then
-    raise exception 'E_SAME: 操作用と閲覧用は別のパスコードにしてください';
+    raise exception 'E_SAME: 操作用と相談ブース用は別のパスコードにしてください';
   end if;
   update app.config set op_hash = app.hash_pass(p_operator), view_hash = app.hash_pass(p_viewer) where id;
 end $$;
@@ -376,7 +376,7 @@ begin
     if b is null then raise exception 'E_NO_BOOTH: 相談中の方がいるため開始できません'; end if;
   end if;
   update app.ticket set status = 'serving', booth = b, started_at = now() where id = p_ticket_id;
-  perform app.log('相談開始', app.visitor_no(t.visitor_id) || ' desk ' || t.desk_id || case when r = 'viewer' then '(閲覧者)' else '' end);
+  perform app.log('相談開始', app.visitor_no(t.visitor_id) || ' desk ' || t.desk_id || case when r = 'viewer' then '(相談ブース)' else '' end);
   return jsonb_build_object('ok', true, 'already', false, 'booth', b);
 end $$;
 
@@ -389,7 +389,7 @@ begin
   if t.status = 'done' then return jsonb_build_object('ok', true, 'already', true); end if;
   if t.status <> 'serving' then raise exception 'E_BAD_STATE: 相談中ではありません'; end if;
   update app.ticket set status = 'done', ended_at = now() where id = p_ticket_id;
-  perform app.log('相談終了', app.visitor_no(t.visitor_id) || ' desk ' || t.desk_id || case when r = 'viewer' then '(閲覧者)' else '' end);
+  perform app.log('相談終了', app.visitor_no(t.visitor_id) || ' desk ' || t.desk_id || case when r = 'viewer' then '(相談ブース)' else '' end);
   return jsonb_build_object('ok', true, 'already', false);
 end $$;
 
@@ -505,7 +505,7 @@ end $$;
 -- ---------------------------------------------------------------- 公開 RPC: 相談内容の記録
 
 -- 相談中・相談済みの待ち札に、相談分類と短い自由記述を記録する(上書き保存。分類も記述も空なら記録を消す)。
--- 操作者に加え、管理画面で許可していれば閲覧者(相談先の職員)も記録できる。相談の開始・終了以外の操作は操作者のみ。
+-- 操作者に加え、管理画面で許可していれば相談ブース(相談先の職員)も記録できる。相談の開始・終了以外の操作は操作者のみ。
 create or replace function public.save_consult(p_pass text, p_ticket_id uuid, p_topics int[], p_note text default null) returns jsonb
 language plpgsql security definer set search_path = app, public as $$
 declare r text := app.role_of(p_pass); t app.ticket; tp int[]; n text := nullif(btrim(coalesce(p_note, '')), '');
@@ -528,7 +528,7 @@ begin
     insert into app.consult (ticket_id, topics, note_text, updated_at) values (p_ticket_id, tp, n, now())
       on conflict (ticket_id) do update set topics = excluded.topics, note_text = excluded.note_text, updated_at = now();
   end if;
-  perform app.log('相談内容を記録', app.visitor_no(t.visitor_id) || ' desk ' || t.desk_id || case when r = 'viewer' then '(閲覧者)' else '' end);
+  perform app.log('相談内容を記録', app.visitor_no(t.visitor_id) || ' desk ' || t.desk_id || case when r = 'viewer' then '(相談ブース)' else '' end);
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -553,7 +553,7 @@ language plpgsql security definer set search_path = app, public as $$
 begin
   perform app.require_operator(p_pass);
   update app.config set viewer_can_record = coalesce(p_viewer_can_record, true) where id;
-  perform app.log('記録の権限を変更', case when p_viewer_can_record then '閲覧者も可' else '操作者のみ' end);
+  perform app.log('記録の権限を変更', case when p_viewer_can_record then '相談ブースも可' else '操作者のみ' end);
   return jsonb_build_object('ok', true);
 end $$;
 

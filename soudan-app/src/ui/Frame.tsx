@@ -11,7 +11,7 @@ export function Frame({ role, tabs, now, children }: {
     <>
       <header className="topbar">
         <strong><span>住宅再建</span> <span>無料相談会</span></strong>
-        <span className={`role ${role}`}>{role === 'op' ? '操作者' : '相談先'}</span>
+        <span className={`role ${role}`}>{role === 'op' ? '操作者' : '相談ブース'}</span>
         <ThemeButton />
         <button className="btn ghost small" onClick={() => { if (confirm('ログアウトしますか?')) logout(); }}>ログアウト</button>
       </header>
